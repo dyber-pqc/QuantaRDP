@@ -19,6 +19,37 @@ if(NOT EXISTS "${DYBER_ICON}")
 endif()
 file(TO_CMAKE_PATH "${DYBER_ICON}" DYBER_ICON_RC)
 
+# Session client icon. SDL uses the exe's first icon for its window class (and Explorer
+# and the taskbar show it), so an ICON resource is all the session window needs.
+set(SESSION_ICON_RC "${CMAKE_CURRENT_BINARY_DIR}/session-icon.rc")
+file(CONFIGURE OUTPUT "${SESSION_ICON_RC}" CONTENT "1 ICON \"${DYBER_ICON_RC}\"\n" @ONLY)
+target_sources(sdl3-freerdp PRIVATE "${SESSION_ICON_RC}")
+
+# Logo in the session's SDL dialogs (connecting, certificate, credential prompts).
+# Upstream compiles resources/FreeRDP_Icon.svg into client/SDL/common/res; we replace the
+# generated source with our PNG under the same resource name. SDL_image detects the format
+# from the data, so the dialogs load the PNG. Upstream files stay untouched.
+set(DYBER_LOGO_PNG "${CMAKE_CURRENT_SOURCE_DIR}/res/dyber-logo-256.png")
+if(SDL_USE_COMPILED_RESOURCES AND WITH_SDL_IMAGE_DIALOGS AND EXISTS "${DYBER_LOGO_PNG}")
+  include(ConvertFileToHexArray)
+  set(FILENAME "FreeRDP_Icon.svg")
+  set(CLASSNAME "FreeRDP_Icon_svg")
+  set(CLASSTYPE "images")
+  file_to_hex_array("${DYBER_LOGO_PNG}" FILEDATA)
+  set(SDL_RES_DIR "${PROJECT_BINARY_DIR}/client/SDL/common/res")
+  set(SDL_RES_TEMPLATE "${PROJECT_SOURCE_DIR}/client/SDL/common/res/resource.cpp.in")
+  # cfg/ holds the per-configuration copies that the ct-* targets copy into bin/.
+  set(_cfgs ${CMAKE_CONFIGURATION_TYPES})
+  if(NOT _cfgs)
+    set(_cfgs ${CMAKE_BUILD_TYPE})
+  endif()
+  foreach(_cfg ${_cfgs})
+    configure_file("${SDL_RES_TEMPLATE}" "${SDL_RES_DIR}/cfg/FreeRDP_Icon_svg.cpp_${_cfg}" @ONLY)
+  endforeach()
+  configure_file("${SDL_RES_TEMPLATE}" "${SDL_RES_DIR}/bin/FreeRDP_Icon_svg.cpp" @ONLY)
+  unset(FILEDATA)
+endif()
+
 set(SRCS
     launcher/main.cpp
     launcher/profile.cpp

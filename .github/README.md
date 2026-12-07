@@ -1,4 +1,5 @@
 <p align="center">
+  <img src="../client/QuantaRDP/res/dyber-logo-256.png" alt="Dyber" width="128" />
   <h1 align="center">QuantaRDP</h1>
   <p align="center">
     Post-Quantum Remote Desktop Client for Windows
@@ -20,6 +21,16 @@
 **QuantaRDP** is a Remote Desktop (RDP) client for Windows based on [FreeRDP](https://github.com/FreeRDP/FreeRDP).
 It works like the built-in Remote Desktop Connection (mstsc) and adds **post-quantum TLS key exchange**,
 admin-managed presets, built-in network diagnostics and an MSI installer. It tracks upstream FreeRDP releases.
+
+<p align="center">
+  <img src="screenshots/1-collapsed.png" alt="QuantaRDP connection window" width="380" />
+  &nbsp;
+  <img src="screenshots/6-advanced.png" alt="Advanced tab with server authentication, RD Gateway and PQC Mode" width="300" />
+</p>
+
+More screenshots: [General](screenshots/2-general.png), [Display](screenshots/3-display.png),
+[Local Resources](screenshots/4-resources.png), [Experience](screenshots/5-experience.png),
+[RD Gateway settings](screenshots/7-gateway.png).
 
 ## Why Post-Quantum?
 

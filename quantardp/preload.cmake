@@ -24,6 +24,8 @@ set(OPENSSL_USE_STATIC_LIBS ON CACHE BOOL "static OpenSSL")
 set(ZLIB_USE_STATIC_LIBS ON CACHE BOOL "static zlib")
 set(WITHOUT_WINPR_3x_DEPRECATED ON CACHE BOOL "no deprecated API")
 set(WITHOUT_FREERDP_3x_DEPRECATED ON CACHE BOOL "no deprecated API")
+# Release builds: no verbose assert backtraces (a debugging aid; costs size and speed).
+set(WITH_VERBOSE_WINPR_ASSERT OFF CACHE BOOL "dyber" FORCE)
 
 # Client: maintained SDL3 client only; no servers, proxy, samples or tests.
 set(WITH_CLIENT ON CACHE BOOL "dyber")

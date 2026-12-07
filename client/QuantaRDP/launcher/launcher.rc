@@ -9,82 +9,149 @@ LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 IDI_APP ICON DYBER_ICON_PATH
 CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "launcher.manifest"
 
-IDD_MAIN DIALOGEX 0, 0, 300, 246
+// Main window, laid out like Remote Desktop Connection (mstsc). The resource has the
+// expanded size; main.cpp hides the tabs and shrinks it for the collapsed view.
+IDD_MAIN DIALOGEX 0, 0, 270, 312
 STYLE DS_SHELLFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
-CAPTION "QuantaRDP"
+CAPTION "QuantaRDP Remote Desktop Connection"
 FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
-    ICON            IDI_APP, IDC_BANNER_ICON, 10, 6, 20, 20
-    LTEXT           "QuantaRDP", IDC_TITLE, 38, 6, 250, 12
-    LTEXT           "Post-Quantum Remote Desktop", IDC_SUBTITLE, 38, 18, 250, 9
-    CONTROL         "", IDC_TABS, WC_TABCONTROLW, WS_TABSTOP | WS_CLIPSIBLINGS, 7, 34, 286, 184
-    PUSHBUTTON      "&Open...", IDC_OPEN, 7, 225, 50, 14
-    PUSHBUTTON      "&Save As...", IDC_SAVEAS, 61, 225, 50, 14
-    PUSHBUTTON      "&Tools...", IDC_TOOLS, 115, 225, 50, 14
-    DEFPUSHBUTTON   "Co&nnect", IDOK, 189, 225, 50, 14
-    PUSHBUTTON      "Close", IDCANCEL, 243, 225, 50, 14
+    CONTROL         "", IDC_BANNER, "Static", SS_OWNERDRAW, 0, 0, 270, 44
+    // collapsed view
+    LTEXT           "&Computer:", IDC_C_HOSTLABEL, 12, 58, 48, 9
+    COMBOBOX        IDC_C_HOST, 64, 56, 194, 150, CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "User name:", IDC_C_USERLABEL, 12, 76, 48, 9
+    LTEXT           "None specified", IDC_C_USER, 64, 76, 194, 9, SS_ENDELLIPSIS
+    LTEXT           "You will be asked for credentials when you connect.", IDC_C_HINT, 12, 92, 246, 9
+    // expanded view
+    CONTROL         "", IDC_TABS, WC_TABCONTROLW, WS_TABSTOP | WS_CLIPSIBLINGS, 7, 50, 256, 232
+    // bottom row (main.cpp moves it for the collapsed view)
+    PUSHBUTTON      "Show &Options", IDC_OPTIONS, 7, 290, 72, 14
+    DEFPUSHBUTTON   "Co&nnect", IDOK, 157, 290, 50, 14
+    PUSHBUTTON      "&Help", IDHELP, 213, 290, 50, 14
 END
 
-IDD_GENERAL DIALOGEX 0, 0, 272, 160
+IDD_GENERAL DIALOGEX 0, 0, 246, 208
 STYLE DS_SHELLFONT | DS_CONTROL | WS_CHILD
 FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
-    GROUPBOX        "Logon settings", -1, 0, 0, 272, 96
-    LTEXT           "&Computer:", -1, 10, 17, 50, 9
-    COMBOBOX        IDC_HOST, 64, 15, 198, 150, CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "&User name:", -1, 10, 37, 50, 9
-    EDITTEXT        IDC_USER, 64, 35, 198, 14, ES_AUTOHSCROLL
-    LTEXT           "Examples: server.corp.example, 10.0.0.5:3389. User name: DOMAIN\\user or user@domain.", -1, 10, 55, 252, 18
-    LTEXT           "You will be asked for credentials when you connect. Passwords are never saved to .rdp files.", -1, 10, 74, 252, 18
-    GROUPBOX        "Managed settings", -1, 0, 102, 272, 54
-    LTEXT           "", IDC_POLICY_INFO, 10, 116, 252, 34
+    GROUPBOX        "Logon settings", -1, 0, 0, 246, 98
+    CONTROL         "", IDC_ICO_LOGON, "Static", SS_ICON | SS_CENTERIMAGE, 8, 13, 22, 22
+    LTEXT           "Enter the name of the remote computer.", -1, 36, 13, 202, 9
+    LTEXT           "&Computer:", -1, 36, 30, 44, 9
+    COMBOBOX        IDC_HOST, 82, 28, 156, 150, CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "&User name:", -1, 36, 48, 44, 9
+    EDITTEXT        IDC_USER, 82, 46, 156, 14, ES_AUTOHSCROLL
+    LTEXT           "You will be asked for credentials when you connect. Passwords are never saved to .rdp files.", -1, 36, 66, 202, 18
+    GROUPBOX        "Connection settings", -1, 0, 104, 246, 64
+    CONTROL         "", IDC_ICO_CONN, "Static", SS_ICON | SS_CENTERIMAGE, 8, 117, 22, 22
+    LTEXT           "Save the current connection settings to an RDP file or open a saved connection.", -1, 36, 117, 202, 18
+    PUSHBUTTON      "&Save", IDC_SAVE, 36, 144, 54, 14
+    PUSHBUTTON      "Sa&ve As...", IDC_SAVEAS, 94, 144, 54, 14
+    PUSHBUTTON      "&Open...", IDC_OPEN, 152, 144, 54, 14
+    LTEXT           "", IDC_POLICY_INFO, 2, 176, 242, 28
 END
 
-IDD_DISPLAY DIALOGEX 0, 0, 272, 160
+IDD_DISPLAY DIALOGEX 0, 0, 246, 208
 STYLE DS_SHELLFONT | DS_CONTROL | WS_CHILD
 FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
-    GROUPBOX        "Display configuration", -1, 0, 0, 272, 76
-    AUTORADIOBUTTON "&Full screen", IDC_FULLSCREEN, 10, 15, 120, 10, WS_GROUP | WS_TABSTOP
-    AUTORADIOBUTTON "&Window:", IDC_WINDOWED, 10, 31, 50, 10
-    COMBOBOX        IDC_RESOLUTION, 64, 29, 110, 150, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP | WS_GROUP
-    AUTOCHECKBOX    "Use &all my monitors for the remote session", IDC_MULTIMON, 10, 47, 250, 10, WS_TABSTOP
-    AUTOCHECKBOX    "&Resize the remote desktop when the window size changes", IDC_DYNRES, 10, 60, 250, 10, WS_TABSTOP
-    LTEXT           "High-DPI scaling follows each local monitor. Multi-monitor sessions always start full screen.", -1, 0, 84, 272, 20
+    GROUPBOX        "Display configuration", -1, 0, 0, 246, 96
+    CONTROL         "", IDC_ICO_DISPLAY, "Static", SS_ICON | SS_CENTERIMAGE, 8, 13, 22, 22
+    LTEXT           "Choose the size of your remote desktop. Drag the slider all the way to the right to use the full screen.", -1, 36, 13, 202, 18
+    LTEXT           "Small", -1, 36, 38, 22, 9
+    CONTROL         "", IDC_RES_SLIDER, TRACKBAR_CLASSW, TBS_HORZ | TBS_AUTOTICKS | TBS_BOTTOM | WS_TABSTOP, 58, 35, 156, 16
+    LTEXT           "Large", -1, 216, 38, 24, 9
+    CTEXT           "", IDC_RES_LABEL, 58, 53, 156, 9
+    AUTOCHECKBOX    "Use &all my monitors for the remote session", IDC_MULTIMON, 36, 67, 202, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Resize the remote desktop when the window size changes", IDC_DYNRES, 36, 80, 202, 10, WS_TABSTOP
+    GROUPBOX        "Colors", -1, 0, 102, 246, 52
+    CONTROL         "", IDC_ICO_COLORS, "Static", SS_ICON | SS_CENTERIMAGE, 8, 115, 22, 22
+    LTEXT           "Choose the color depth of the remote session.", -1, 36, 115, 202, 9
+    COMBOBOX        IDC_COLORS, 36, 130, 150, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "High-DPI scaling follows each local monitor. Multi-monitor sessions always start full screen.", -1, 2, 162, 242, 18
 END
 
-IDD_RESOURCES DIALOGEX 0, 0, 272, 160
+IDD_RESOURCES DIALOGEX 0, 0, 246, 208
 STYLE DS_SHELLFONT | DS_CONTROL | WS_CHILD
 FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
-    GROUPBOX        "Remote audio", -1, 0, 0, 272, 46
-    LTEXT           "&Play:", -1, 10, 16, 40, 9
-    COMBOBOX        IDC_AUDIO, 64, 14, 150, 100, CBS_DROPDOWNLIST | WS_TABSTOP
-    AUTOCHECKBOX    "Record from this computer (&microphone)", IDC_MIC, 10, 31, 250, 10, WS_TABSTOP
-    GROUPBOX        "Local devices and resources", -1, 0, 52, 272, 74
-    AUTOCHECKBOX    "&Clipboard", IDC_CLIPBOARD, 10, 66, 250, 10, WS_TABSTOP
-    AUTOCHECKBOX    "P&rinters", IDC_PRINTERS, 10, 79, 250, 10, WS_TABSTOP
-    AUTOCHECKBOX    "&Smart cards", IDC_SMARTCARDS, 10, 92, 250, 10, WS_TABSTOP
-    AUTOCHECKBOX    "&Drives (all local drives)", IDC_DRIVES, 10, 105, 250, 10, WS_TABSTOP
+    GROUPBOX        "Remote audio", -1, 0, 0, 246, 52
+    CONTROL         "", IDC_ICO_AUDIO, "Static", SS_ICON | SS_CENTERIMAGE, 8, 13, 22, 22
+    LTEXT           "&Play:", -1, 36, 15, 40, 9
+    COMBOBOX        IDC_AUDIO, 80, 13, 158, 100, CBS_DROPDOWNLIST | WS_TABSTOP
+    AUTOCHECKBOX    "Record from this computer (&microphone)", IDC_MIC, 36, 33, 202, 10, WS_TABSTOP
+    GROUPBOX        "Keyboard", -1, 0, 58, 246, 50
+    CONTROL         "", IDC_ICO_KEYBOARD, "Static", SS_ICON | SS_CENTERIMAGE, 8, 71, 22, 22
+    LTEXT           "Apply Windows &key combinations (for example ALT+TAB):", -1, 36, 71, 202, 9
+    COMBOBOX        IDC_KEYBOARD, 36, 85, 202, 100, CBS_DROPDOWNLIST | WS_TABSTOP
+    GROUPBOX        "Local devices and resources", -1, 0, 114, 246, 76
+    CONTROL         "", IDC_ICO_DEVICES, "Static", SS_ICON | SS_CENTERIMAGE, 8, 127, 22, 22
+    LTEXT           "Choose the devices and resources that you want to use in your remote session.", -1, 36, 127, 202, 18
+    AUTOCHECKBOX    "P&rinters", IDC_PRINTERS, 36, 150, 96, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Clipboard", IDC_CLIPBOARD, 136, 150, 102, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Smart cards", IDC_SMARTCARDS, 36, 164, 96, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Drives (all local drives)", IDC_DRIVES, 136, 164, 102, 10, WS_TABSTOP
 END
 
-IDD_ADVANCED DIALOGEX 0, 0, 272, 160
+IDD_EXPERIENCE DIALOGEX 0, 0, 246, 208
 STYLE DS_SHELLFONT | DS_CONTROL | WS_CHILD
 FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
-    GROUPBOX        "Connect from anywhere (RD Gateway)", -1, 0, 0, 272, 50
-    LTEXT           "&Use gateway:", -1, 10, 16, 56, 9
-    COMBOBOX        IDC_GW_MODE, 70, 14, 192, 100, CBS_DROPDOWNLIST | WS_TABSTOP
-    LTEXT           "&Gateway server:", -1, 10, 33, 56, 9
-    EDITTEXT        IDC_GW_HOST, 70, 31, 192, 14, ES_AUTOHSCROLL
-    GROUPBOX        "Post-quantum security (FIPS 203 ML-KEM)", -1, 0, 56, 272, 54
-    LTEXT           "PQC &Mode:", -1, 10, 72, 56, 9
-    COMBOBOX        IDC_PQC, 70, 70, 192, 100, CBS_DROPDOWNLIST | WS_TABSTOP
-    LTEXT           "", IDC_PQC_INFO, 10, 87, 252, 20
-    GROUPBOX        "Advanced", -1, 0, 116, 272, 42
-    LTEXT           "E&xtra arguments:", IDC_EXTRA_LABEL, 10, 130, 58, 9
-    EDITTEXT        IDC_EXTRA, 70, 128, 192, 14, ES_AUTOHSCROLL
-    PUSHBUTTON      "Open &log folder", IDC_OPENLOGS, 10, 144, 70, 12
+    GROUPBOX        "Performance", -1, 0, 0, 246, 160
+    CONTROL         "", IDC_ICO_PERF, "Static", SS_ICON | SS_CENTERIMAGE, 8, 13, 22, 22
+    LTEXT           "Choose your connection &speed to optimize performance.", -1, 36, 13, 202, 9
+    COMBOBOX        IDC_SPEED, 36, 27, 202, 150, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Allow the following:", -1, 36, 47, 202, 9
+    AUTOCHECKBOX    "Desktop &background", IDC_EXP_WALLPAPER, 44, 60, 194, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Font smoothing", IDC_EXP_FONTS, 44, 73, 194, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Desktop &composition", IDC_EXP_AERO, 44, 86, 194, 10, WS_TABSTOP
+    AUTOCHECKBOX    "Show window contents while &dragging", IDC_EXP_DRAG, 44, 99, 194, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Menu and window animation", IDC_EXP_ANIMS, 44, 112, 194, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Visual styles", IDC_EXP_THEMES, 44, 125, 194, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Persistent bitmap caching", IDC_EXP_BITMAPCACHE, 44, 138, 194, 10, WS_TABSTOP
+    AUTOCHECKBOX    "&Reconnect if the connection is dropped", IDC_EXP_RECONNECT, 2, 168, 242, 10, WS_TABSTOP
+END
+
+IDD_ADVANCED DIALOGEX 0, 0, 246, 208
+STYLE DS_SHELLFONT | DS_CONTROL | WS_CHILD
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+    GROUPBOX        "Server authentication", -1, 0, 0, 246, 62
+    CONTROL         "", IDC_ICO_AUTH, "Static", SS_ICON | SS_CENTERIMAGE, 8, 13, 22, 22
+    LTEXT           "Server authentication verifies that you are connecting to the intended remote computer.", -1, 36, 13, 202, 18
+    LTEXT           "If server authent&ication fails:", -1, 36, 33, 202, 9
+    COMBOBOX        IDC_AUTH, 36, 44, 202, 100, CBS_DROPDOWNLIST | WS_TABSTOP
+    GROUPBOX        "Connect from anywhere", -1, 0, 68, 246, 50
+    CONTROL         "", IDC_ICO_GW, "Static", SS_ICON | SS_CENTERIMAGE, 8, 81, 22, 22
+    LTEXT           "Configure settings for connecting through RD Gateway when I am working remotely.", -1, 36, 81, 142, 18
+    PUSHBUTTON      "Se&ttings...", IDC_GW_SETTINGS, 184, 81, 54, 14
+    LTEXT           "", IDC_GW_SUMMARY, 36, 102, 202, 9, SS_ENDELLIPSIS
+    GROUPBOX        "Post-quantum security (FIPS 203 ML-KEM)", -1, 0, 124, 246, 50
+    CONTROL         "", IDC_ICO_PQC, "Static", SS_ICON | SS_CENTERIMAGE, 8, 137, 22, 22
+    LTEXT           "PQC &Mode:", -1, 36, 139, 40, 9
+    COMBOBOX        IDC_PQC, 80, 137, 158, 100, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT           "", IDC_PQC_INFO, 36, 153, 202, 18
+    LTEXT           "E&xtra arguments:", IDC_EXTRA_LABEL, 2, 182, 60, 9
+    EDITTEXT        IDC_EXTRA, 64, 180, 182, 13, ES_AUTOHSCROLL
+    PUSHBUTTON      "Open &log folder", IDC_OPENLOGS, 0, 196, 72, 12
+    PUSHBUTTON      "&Network Tools...", IDC_TOOLS, 76, 196, 72, 12
+END
+
+IDD_GATEWAY DIALOGEX 0, 0, 250, 136
+STYLE DS_SHELLFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "RD Gateway Server Settings"
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+    GROUPBOX        "Connection settings", -1, 7, 7, 236, 100
+    AUTORADIOBUTTON "&Use these RD Gateway server settings:", IDC_GW_USE, 14, 21, 222, 10, WS_GROUP | WS_TABSTOP
+    LTEXT           "&Server name:", -1, 26, 37, 50, 9
+    EDITTEXT        IDC_GW_HOST, 80, 35, 156, 14, ES_AUTOHSCROLL | WS_GROUP
+    AUTOCHECKBOX    "&Bypass RD Gateway server for local addresses", IDC_GW_BYPASS, 26, 54, 210, 10, WS_TABSTOP
+    LTEXT           "The gateway uses the remote computer's sign-in.", -1, 26, 68, 210, 9
+    AUTORADIOBUTTON "&Do not use an RD Gateway server", IDC_GW_NONE, 14, 88, 222, 10, WS_GROUP | WS_TABSTOP
+    DEFPUSHBUTTON   "OK", IDOK, 139, 114, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 193, 114, 50, 14
 END
 
 IDD_TOOLS DIALOGEX 0, 0, 500, 318

@@ -27,6 +27,48 @@ enum class AudioMode
 	None = 2    // do not play
 };
 
+/* "keyboardhook" in .rdp files: where Windows key combinations (Alt+Tab, Win, ...) go. */
+enum class KeyboardHook
+{
+	Local = 0,         // on this computer
+	Remote = 1,        // on the remote computer
+	FullScreenOnly = 2 // on the remote computer only when using the full screen (mstsc default)
+};
+
+/* "authentication level" in .rdp files: what to do if server authentication fails. */
+enum class AuthLevel
+{
+	Connect = 0, // connect and don't warn me
+	Deny = 1,    // do not connect
+	Warn = 2     // warn me (mstsc default)
+};
+
+/* "connection type" in .rdp files (MS-RDPBCGR values, also FreeRDP's /network:<n>). */
+enum class ConnectionType
+{
+	Modem = 1,
+	BroadbandLow = 2,
+	Satellite = 3,
+	BroadbandHigh = 4,
+	Wan = 5,
+	Lan = 6,
+	AutoDetect = 7
+};
+
+struct Experience
+{
+	bool wallpaper = true;
+	bool fontSmoothing = true;
+	bool desktopComposition = true;
+	bool windowDrag = true;
+	bool menuAnims = true;
+	bool themes = true;
+	bool bitmapCache = true;
+};
+
+/* mstsc's defaults for each connection speed (the checkboxes on the Experience tab). */
+Experience ExperienceFor(ConnectionType t);
+
 struct Profile
 {
 	std::wstring host; // host[:port]
@@ -36,6 +78,7 @@ struct Profile
 	bool fullScreen = true;
 	int width = 1600;
 	int height = 900;
+	int bpp = 32; // 15, 16, 24 or 32
 	bool multimon = false;
 	bool dynamicResolution = true;
 
@@ -46,12 +89,19 @@ struct Profile
 	bool smartcards = true;
 	AudioMode audio = AudioMode::Local;
 	bool microphone = false;
+	KeyboardHook keyboard = KeyboardHook::FullScreenOnly;
+
+	// Experience
+	ConnectionType connectionType = ConnectionType::AutoDetect;
+	Experience experience;
+	bool reconnect = true;
 
 	// Gateway
 	GatewayMode gatewayMode = GatewayMode::None;
 	std::wstring gatewayHost; // host[:port]; gateway reuses the remote computer's credentials
 
 	// Security / advanced
+	AuthLevel authLevel = AuthLevel::Warn;
 	PqcPolicy pqc = PqcPolicy::Prefer;
 	std::wstring extraArgs;
 

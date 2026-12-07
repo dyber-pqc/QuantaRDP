@@ -34,7 +34,11 @@ const wchar_t* const kModeledKeys[] = {
 	L"desktopheight",      L"use multimon",       L"dynamic resolution",  L"redirectclipboard",
 	L"drivestoredirect",   L"redirectprinters",   L"redirectsmartcards",  L"audiomode",
 	L"audiocapturemode",   L"gatewayhostname",    L"gatewayusagemethod",  L"quantardp pqc mode",
-	L"quantardp extra args", L"password 51" /* never kept: passwords are not stored */
+	L"quantardp extra args", L"session bpp",      L"keyboardhook",        L"connection type",
+	L"networkautodetect",  L"disable wallpaper",  L"allow font smoothing", L"allow desktop composition",
+	L"disable full window drag", L"disable menu anims", L"disable themes", L"bitmapcachepersistenable",
+	L"autoreconnection enabled", L"authentication level",
+	L"password 51" /* never kept: passwords are not stored */
 };
 
 bool IsModeledKey(const std::wstring& key)
@@ -90,6 +94,29 @@ int ToInt(const std::wstring& s, int def)
 }
 } // namespace
 
+Experience ExperienceFor(ConnectionType t)
+{
+	Experience e; // WAN, LAN and auto-detect: everything on
+	switch (t)
+	{
+		case ConnectionType::Modem:
+			e = { false, false, false, false, false, false, true };
+			break;
+		case ConnectionType::BroadbandLow:
+			e = { false, false, false, false, false, true, true };
+			break;
+		case ConnectionType::Satellite:
+			e = { false, false, true, false, false, true, true };
+			break;
+		case ConnectionType::BroadbandHigh:
+			e = { false, false, true, true, true, true, true };
+			break;
+		default:
+			break;
+	}
+	return e;
+}
+
 const wchar_t* PqcPolicyName(PqcPolicy p)
 {
 	switch (p)
@@ -114,6 +141,7 @@ bool LoadRdpFile(const std::wstring& path, Profile& p, std::wstring& error)
 	}
 
 	p.passthrough.clear();
+	bool autoDetect = false;
 	std::wistringstream in(text);
 	std::wstring line;
 	while (std::getline(in, line))
@@ -174,8 +202,42 @@ bool LoadRdpFile(const std::wstring& path, Profile& p, std::wstring& error)
 		}
 		else if (key == L"quantardp extra args")
 			p.extraArgs = val;
+		else if (key == L"session bpp")
+		{
+			const int b = ToInt(val, 32);
+			p.bpp = (b == 15 || b == 16 || b == 24) ? b : 32;
+		}
+		else if (key == L"keyboardhook")
+			p.keyboard = (ival == 0) ? KeyboardHook::Local
+			             : (ival == 1) ? KeyboardHook::Remote
+			                           : KeyboardHook::FullScreenOnly;
+		else if (key == L"connection type")
+			p.connectionType = (ival >= 1 && ival <= 7) ? (ConnectionType)ival : ConnectionType::AutoDetect;
+		else if (key == L"networkautodetect")
+			autoDetect = ival != 0;
+		else if (key == L"disable wallpaper")
+			p.experience.wallpaper = ival == 0;
+		else if (key == L"allow font smoothing")
+			p.experience.fontSmoothing = ival != 0;
+		else if (key == L"allow desktop composition")
+			p.experience.desktopComposition = ival != 0;
+		else if (key == L"disable full window drag")
+			p.experience.windowDrag = ival == 0;
+		else if (key == L"disable menu anims")
+			p.experience.menuAnims = ival == 0;
+		else if (key == L"disable themes")
+			p.experience.themes = ival == 0;
+		else if (key == L"bitmapcachepersistenable")
+			p.experience.bitmapCache = ival != 0;
+		else if (key == L"autoreconnection enabled")
+			p.reconnect = ival != 0;
+		else if (key == L"authentication level")
+			p.authLevel = (ival == 0) ? AuthLevel::Connect : (ival == 1) ? AuthLevel::Deny : AuthLevel::Warn;
 	}
 
+	// mstsc writes both keys; "networkautodetect:i:1" means "Detect connection quality automatically".
+	if (autoDetect)
+		p.connectionType = ConnectionType::AutoDetect;
 	if (p.gatewayHost.empty())
 		p.gatewayMode = GatewayMode::None;
 	return true;
@@ -189,6 +251,7 @@ bool SaveRdpFile(const std::wstring& path, const Profile& p, std::wstring& error
 	o << L"screen mode id:i:" << (p.fullScreen ? 2 : 1) << L"\r\n";
 	o << L"desktopwidth:i:" << p.width << L"\r\n";
 	o << L"desktopheight:i:" << p.height << L"\r\n";
+	o << L"session bpp:i:" << p.bpp << L"\r\n";
 	o << L"use multimon:i:" << (p.multimon ? 1 : 0) << L"\r\n";
 	o << L"dynamic resolution:i:" << (p.dynamicResolution ? 1 : 0) << L"\r\n";
 	o << L"redirectclipboard:i:" << (p.clipboard ? 1 : 0) << L"\r\n";
@@ -197,6 +260,19 @@ bool SaveRdpFile(const std::wstring& path, const Profile& p, std::wstring& error
 	o << L"redirectsmartcards:i:" << (p.smartcards ? 1 : 0) << L"\r\n";
 	o << L"audiomode:i:" << (int)p.audio << L"\r\n";
 	o << L"audiocapturemode:i:" << (p.microphone ? 1 : 0) << L"\r\n";
+	o << L"keyboardhook:i:" << (int)p.keyboard << L"\r\n";
+	const auto& e = p.experience;
+	o << L"connection type:i:" << (int)p.connectionType << L"\r\n";
+	o << L"networkautodetect:i:" << (p.connectionType == ConnectionType::AutoDetect ? 1 : 0) << L"\r\n";
+	o << L"disable wallpaper:i:" << (e.wallpaper ? 0 : 1) << L"\r\n";
+	o << L"allow font smoothing:i:" << (e.fontSmoothing ? 1 : 0) << L"\r\n";
+	o << L"allow desktop composition:i:" << (e.desktopComposition ? 1 : 0) << L"\r\n";
+	o << L"disable full window drag:i:" << (e.windowDrag ? 0 : 1) << L"\r\n";
+	o << L"disable menu anims:i:" << (e.menuAnims ? 0 : 1) << L"\r\n";
+	o << L"disable themes:i:" << (e.themes ? 0 : 1) << L"\r\n";
+	o << L"bitmapcachepersistenable:i:" << (e.bitmapCache ? 1 : 0) << L"\r\n";
+	o << L"autoreconnection enabled:i:" << (p.reconnect ? 1 : 0) << L"\r\n";
+	o << L"authentication level:i:" << (int)p.authLevel << L"\r\n";
 	o << L"gatewayhostname:s:" << p.gatewayHost << L"\r\n";
 	o << L"gatewayusagemethod:i:"
 	  << (p.gatewayMode == GatewayMode::Always   ? 1
@@ -290,6 +366,10 @@ std::vector<std::wstring> BuildClientArgs(const Profile& p, const std::wstring& 
 		a.push_back(L"/multimon");
 	if (p.dynamicResolution)
 		a.push_back(L"/dynamic-resolution");
+	// 32 bpp is the default; passing /bpp also turns off the automatic GFX/H.264 setup, which is
+	// what the lower color depths are for (less bandwidth).
+	if (p.bpp != 32)
+		a.push_back(L"/bpp:" + std::to_wstring(p.bpp));
 
 	// Local resources
 	a.push_back(p.clipboard ? L"+clipboard" : L"-clipboard");
@@ -314,6 +394,25 @@ std::vector<std::wstring> BuildClientArgs(const Profile& p, const std::wstring& 
 	}
 	if (p.microphone)
 		a.push_back(L"/microphone");
+	const bool grab = p.keyboard == KeyboardHook::Remote ||
+	                  (p.keyboard == KeyboardHook::FullScreenOnly && (p.fullScreen || p.multimon));
+	a.push_back(grab ? L"+grab-keyboard" : L"-grab-keyboard");
+
+	// Experience. /network sets mstsc-like defaults first (FreeRDP applies it before the other
+	// options), then each checkbox overrides them, as in mstsc.
+	a.push_back(L"/network:" + std::to_wstring((int)p.connectionType));
+	if (p.connectionType != ConnectionType::AutoDetect)
+	{
+		const auto& e = p.experience;
+		a.push_back(e.wallpaper ? L"+wallpaper" : L"-wallpaper");
+		a.push_back(e.fontSmoothing ? L"+fonts" : L"-fonts");
+		a.push_back(e.desktopComposition ? L"+aero" : L"-aero");
+		a.push_back(e.windowDrag ? L"+window-drag" : L"-window-drag");
+		a.push_back(e.menuAnims ? L"+menu-anims" : L"-menu-anims");
+		a.push_back(e.themes ? L"+themes" : L"-themes");
+	}
+	if (p.experience.bitmapCache)
+		a.push_back(L"/cache:persist");
 
 	// Gateway
 	if (p.gatewayMode != GatewayMode::None && !p.gatewayHost.empty())
@@ -322,9 +421,17 @@ std::vector<std::wstring> BuildClientArgs(const Profile& p, const std::wstring& 
 		            (p.gatewayMode == GatewayMode::Detect ? L"detect" : L"direct"));
 	}
 
-	// Security: mstsc-like reconnect; PQCMode "required" must forbid TLS 1.2, where the
-	// hybrid ML-KEM groups do not exist and RSA/DHE key exchange would be possible.
-	a.push_back(L"+auto-reconnect");
+	if (p.reconnect)
+		a.push_back(L"+auto-reconnect");
+
+	// Server authentication: "Warn me" is FreeRDP's default (prompt on an untrusted certificate).
+	if (p.authLevel == AuthLevel::Connect)
+		a.push_back(L"/cert:ignore");
+	else if (p.authLevel == AuthLevel::Deny)
+		a.push_back(L"/cert:deny");
+
+	// PQCMode "required" must forbid TLS 1.2, where the hybrid ML-KEM groups do not exist and
+	// RSA/DHE key exchange would be possible.
 	if (p.pqc == PqcPolicy::Require)
 		a.push_back(L"/tls:enforce:1.3");
 

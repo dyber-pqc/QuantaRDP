@@ -9,13 +9,27 @@
 #define IDD_DISPLAY 102
 #define IDD_RESOURCES 103
 #define IDD_ADVANCED 104
+#define IDD_TOOLS 105
+#define IDD_EXPERIENCE 106
+#define IDD_GATEWAY 107
 
+// Main dialog (mstsc layout: banner, collapsed fields or tabs, bottom buttons)
 #define IDC_TABS 1000
 #define IDC_OPEN 1001
 #define IDC_SAVEAS 1002
-#define IDC_TITLE 1003
-#define IDC_SUBTITLE 1004
-#define IDC_BANNER_ICON 1005
+#define IDC_TOOLS 1007
+#define IDC_BANNER 1008
+#define IDC_OPTIONS 1009
+#define IDC_C_HOST 1011
+#define IDC_C_HOSTLABEL 1012
+#define IDC_C_USERLABEL 1013
+#define IDC_C_USER 1014
+#define IDC_C_HINT 1015
+#define IDC_SAVE 1016
+
+// System menu (must be multiples of 16 below 0xF000)
+#define IDM_ABOUT 0x0010
+#define IDM_NETTOOLS 0x0020
 
 // General
 #define IDC_HOST 1100
@@ -23,11 +37,11 @@
 #define IDC_POLICY_INFO 1102
 
 // Display
-#define IDC_FULLSCREEN 1200
-#define IDC_WINDOWED 1201
-#define IDC_RESOLUTION 1202
 #define IDC_MULTIMON 1203
 #define IDC_DYNRES 1204
+#define IDC_RES_SLIDER 1205
+#define IDC_RES_LABEL 1206
+#define IDC_COLORS 1207
 
 // Local resources
 #define IDC_AUDIO 1300
@@ -36,21 +50,49 @@
 #define IDC_PRINTERS 1303
 #define IDC_SMARTCARDS 1304
 #define IDC_DRIVES 1305
+#define IDC_KEYBOARD 1306
 
 // Advanced
-#define IDC_GW_MODE 1400
 #define IDC_GW_HOST 1401
 #define IDC_PQC 1402
 #define IDC_PQC_INFO 1403
 #define IDC_EXTRA 1404
 #define IDC_OPENLOGS 1405
 #define IDC_EXTRA_LABEL 1406
+#define IDC_AUTH 1407
+#define IDC_GW_SETTINGS 1408
+#define IDC_GW_SUMMARY 1409
 
-// Main dialog: open network tools
-#define IDC_TOOLS 1007
+// Experience
+#define IDC_SPEED 1600
+#define IDC_EXP_WALLPAPER 1601
+#define IDC_EXP_FONTS 1602
+#define IDC_EXP_AERO 1603
+#define IDC_EXP_DRAG 1604
+#define IDC_EXP_ANIMS 1605
+#define IDC_EXP_THEMES 1606
+#define IDC_EXP_BITMAPCACHE 1607
+#define IDC_EXP_RECONNECT 1608
+
+// RD Gateway settings dialog
+#define IDC_GW_USE 1700
+#define IDC_GW_BYPASS 1701
+#define IDC_GW_NONE 1702
+
+// Group icons (filled at runtime)
+#define IDC_ICO_LOGON 1800
+#define IDC_ICO_CONN 1801
+#define IDC_ICO_DISPLAY 1802
+#define IDC_ICO_COLORS 1803
+#define IDC_ICO_AUDIO 1804
+#define IDC_ICO_KEYBOARD 1805
+#define IDC_ICO_DEVICES 1806
+#define IDC_ICO_PERF 1807
+#define IDC_ICO_AUTH 1808
+#define IDC_ICO_GW 1809
+#define IDC_ICO_PQC 1810
 
 // Network tools window
-#define IDD_TOOLS 105
 #define IDC_T_HOST 1500
 #define IDC_T_PORTS 1501
 #define IDC_T_COUNT 1502
