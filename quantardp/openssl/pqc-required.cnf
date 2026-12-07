@@ -1,0 +1,18 @@
+# QuantaRDP - TLS key-exchange policy: REQUIRE post-quantum.
+# Loaded via OPENSSL_CONF by the QuantaRDP launcher, which also passes
+# /tls:enforce:1.3 (FreeRDP overrides MinProtocol from this file).
+#
+# Only ML-KEM (FIPS 203) hybrid groups are offered. Connections to hosts or
+# gateways that cannot negotiate TLS 1.3 with one of these groups FAIL, by design.
+
+openssl_conf = openssl_init
+
+[openssl_init]
+ssl_conf = ssl_module
+
+[ssl_module]
+system_default = tls_policy
+
+[tls_policy]
+MinProtocol = TLSv1.3
+Groups = *X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024

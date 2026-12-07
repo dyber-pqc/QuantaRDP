@@ -1097,6 +1097,17 @@ TlsHandshakeResult freerdp_tls_handshake(rdpTls* tls)
 		return TLS_HANDSHAKE_CONTINUE;
 	}
 
+	{
+		/* Log what was negotiated so post-quantum (ML-KEM hybrid) key exchange can be audited. */
+		const char* group = nullptr;
+#if defined(OPENSSL_VERSION_NUMBER) && (OPENSSL_VERSION_NUMBER >= 0x30200000L) && \
+    !defined(LIBRESSL_VERSION_NUMBER)
+		group = SSL_get0_group_name(tls->ssl);
+#endif
+		WLog_INFO(TAG, "TLS negotiated: protocol=%s cipher=%s group=%s", SSL_get_version(tls->ssl),
+		          SSL_get_cipher_name(tls->ssl), group ? group : "unknown");
+	}
+
 	int verify_status = 0;
 	rdpCertificate* cert = tls_get_certificate(tls, tls->isClientMode);
 

@@ -1,0 +1,152 @@
+<p align="center">
+  <h1 align="center">QuantaRDP</h1>
+  <p align="center">
+    Post-Quantum Remote Desktop Client for Windows
+    <br />
+    <em>by <a href="https://dyber.org">Dyber, Inc.</a></em>
+  </p>
+</p>
+
+<p align="center">
+  <a href="https://github.com/dyber-pqc/QuantaRDP/actions/workflows/quantardp-windows.yml"><img src="https://github.com/dyber-pqc/QuantaRDP/actions/workflows/quantardp-windows.yml/badge.svg" alt="Build Status"></a>
+  <a href="../LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
+  <a href="https://openssl-library.org/"><img src="https://img.shields.io/badge/PQC-X25519MLKEM768-green.svg" alt="PQC: X25519MLKEM768"></a>
+  <a href="https://csrc.nist.gov/projects/post-quantum-cryptography"><img src="https://img.shields.io/badge/NIST-FIPS%20203%20%7C%20204%20%7C%20205-orange.svg" alt="NIST FIPS 203 | 204 | 205"></a>
+  <a href="https://github.com/FreeRDP/FreeRDP"><img src="https://img.shields.io/badge/based%20on-FreeRDP%203-lightgrey.svg" alt="Based on FreeRDP 3"></a>
+</p>
+
+---
+
+**QuantaRDP** is a Remote Desktop (RDP) client for Windows based on [FreeRDP](https://github.com/FreeRDP/FreeRDP).
+It works like the built-in Remote Desktop Connection (mstsc) and adds **post-quantum TLS key exchange**,
+admin-managed presets, built-in network diagnostics and an MSI installer. It tracks upstream FreeRDP releases.
+
+## Why Post-Quantum?
+
+Adversaries can record encrypted RDP sessions today and decrypt them once large-scale quantum computers
+exist ("harvest now, decrypt later"). An RDP session carries credentials (NLA/CredSSP), keystrokes,
+clipboard data and screen contents, so it is a valuable target. QuantaRDP protects the session's TLS
+channel with **NIST-standardized post-quantum cryptography**:
+
+- **ML-KEM** (FIPS 203): the hybrid **X25519MLKEM768** key exchange in TLS 1.3, plus SecP256r1MLKEM768 and SecP384r1MLKEM1024.
+- **Hybrid design**: classical X25519 combined with ML-KEM-768. The session stays secure as long as either algorithm holds.
+- **NLA inside the tunnel**: CredSSP runs inside that TLS channel, so credentials get the same protection.
+- **ML-DSA** (FIPS 204) and **SLH-DSA** (FIPS 205): certificates signed with these algorithms are verified through OpenSSL 3.5.
+- **Auditable**: every session log records the negotiated protocol, cipher and key-exchange group.
+
+## Architecture
+
+```
+┌──────────────────────────┐                                  ┌──────────────────────────┐
+│  QuantaRDP.exe           │                                  │  RDP host / RD Gateway   │
+│  launcher, presets,      │                                  │                          │
+│  network tools           │                                  │                          │
+│        │ starts          │   TLS 1.3, X25519MLKEM768         │                          │
+│  ┌─────▼──────────────┐  │  ══════════════════════════════  │  ┌────────────────────┐  │
+│  │ QuantaRDP-session  │──│──  NLA / CredSSP                 │──│  TLS stack with    │  │
+│  │ FreeRDP SDL3 client│  │    RDP: graphics, input,         │  │  ML-KEM hybrid     │  │
+│  │ OpenSSL 3.5        │  │    clipboard, drives, audio      │  │  groups            │  │
+│  └────────────────────┘  │  ══════════════════════════════  │  └────────────────────┘  │
+└──────────────────────────┘                                  └──────────────────────────┘
+```
+
+## Features
+
+- **mstsc-style connection window**: General, Display, Local Resources and Advanced tabs. It reads and
+  writes standard `.rdp` files and is registered under "Open with" for them.
+- **PQC Mode**: `Preferred` (default) tries ML-KEM hybrids first and falls back to classical; `Required` allows
+  only TLS 1.3 with ML-KEM and fails otherwise; `Off` is classical only. Admins can lock the setting.
+- **Managed deployment**: an MSI with in-place upgrades, plus `quantardp.ini` from `%ProgramData%` for presets
+  (default host and gateway, a server list, locked settings, forced arguments). Deploy it with GPO or Intune.
+- **Redirection**: clipboard, drives, printers, smart cards, audio playback and microphone.
+- **Display**: full screen or windowed, multi-monitor, dynamic resolution and high-DPI scaling.
+- **RD Gateway**: always, or auto-detect.
+- **Network tools**: native versions of the PowerShell troubleshooting commands, plus RDP-specific checks:
+
+  | Tool | Equivalent |
+  |---|---|
+  | Ping, Traceroute, Route | `Test-Connection`, `tracert`, `Find-NetRoute` |
+  | TCP / UDP port tests | `Test-NetConnection -Port`, UDP probe |
+  | DNS lookup (any record type, custom server) | `Resolve-DnsName`, `nslookup` |
+  | HTTP(S) request | `Invoke-WebRequest` |
+  | IP config, connections with process names | `ipconfig /all`, `netstat -ano` |
+  | **RDP / TLS / PQC check**: NLA, TLS version, ML-KEM group, certificate, Windows trust | none |
+  | **Speed test**: latency, jitter, download, upload, latency under load | speedtest |
+  | **Bandwidth test and server**: TCP up/down, UDP loss, jitter, reordering | `iperf3` |
+  | **Full check**: DNS, route, ping, ports, RDP/TLS, with a summary | none |
+
+- **Code signing hooks** for the executables and the MSI (certificate store, EV token or PFX).
+- **Maintained**: a weekly workflow merges new FreeRDP 3.x releases. CI builds and packages every change.
+
+## Quick Start
+
+1. Download `QuantaRDP-<version>-x64.msi` from [Releases](https://github.com/dyber-pqc/QuantaRDP/releases) and install it.
+   For a silent install, run `msiexec /i QuantaRDP-<version>-x64.msi /qn`.
+2. Start **QuantaRDP** from the Start Menu, enter a computer name, then click **Connect**.
+3. To check whether a host negotiates post-quantum key exchange, click **Tools...**, enter the host and click
+   **RDP / TLS / PQC**. You can also read the `TLS negotiated:` line in the session log
+   (`%LOCALAPPDATA%\Dyber\QuantaRDP\logs`).
+
+Command line:
+
+```powershell
+QuantaRDP.exe                      # connection window
+QuantaRDP.exe server.rdp           # connect with a saved .rdp file
+QuantaRDP.exe /edit server.rdp     # open a .rdp file for editing
+QuantaRDP.exe /tools [host]        # network tools
+QuantaRDP.exe /bwserver            # bandwidth test server (TCP + UDP port 5201)
+```
+
+## Configuration
+
+Put `quantardp.ini` in `%ProgramData%\Dyber\QuantaRDP\` to manage all users on a machine. Otherwise the copy
+installed next to `QuantaRDP.exe` is used.
+
+```ini
+[Defaults]
+Gateway=rdgw.example.com
+GatewayMode=detect
+PQCMode=preferred        ; preferred | required | off
+
+[Lock]
+PQCMode=1                ; users cannot change it
+
+[Servers]
+Jump Host=jump.example.com
+```
+
+See [`client/QuantaRDP/quantardp.ini`](../client/QuantaRDP/quantardp.ini) for every setting, and the
+[maintainer guide](../quantardp/README.md) for building, signing, deployment and upstream syncing.
+
+## Building
+
+Requirements: Windows 10 or later (x64), Visual Studio 2022 Build Tools (C++), CMake, Ninja, NASM, vcpkg,
+and the .NET 8 SDK with WiX 6 for the MSI.
+
+```powershell
+.\quantardp\build.ps1 -Package
+```
+
+The [maintainer guide](../quantardp/README.md#building-locally) lists the one-time setup commands.
+
+## Security Considerations
+
+- Post-quantum protection applies to the **TLS key exchange**, and only when the **server side** supports
+  TLS 1.3 with ML-KEM hybrid groups. The server side is the RDP host's or RD Gateway's TLS stack.
+  Without that support, `Preferred` falls back to classical ECDHE and `Required` refuses to connect.
+  Use the RDP / TLS / PQC tool to see what each host supports.
+- Most Windows RDP host certificates today are RSA or ECDSA, so authentication stays classical until hosts
+  use ML-DSA or SLH-DSA certificates.
+- QuantaRDP uses the OpenSSL 3.5 implementations of ML-KEM, ML-DSA and SLH-DSA. This build is **not** a
+  FIPS 140-3 validated module configuration.
+- The launcher never writes passwords to disk.
+
+Report vulnerabilities privately to **security@dyber.org**. Do not open a public issue for them.
+See [SECURITY.md](SECURITY.md).
+
+## License
+
+QuantaRDP is licensed under the [Apache License 2.0](../LICENSE).
+It is based on [FreeRDP](https://github.com/FreeRDP/FreeRDP), which is also Apache-2.0. See [NOTICE](../NOTICE).
+
+Copyright (C) 2026 Dyber, Inc.

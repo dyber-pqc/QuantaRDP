@@ -1,0 +1,103 @@
+name: quantardp-windows
+
+# Builds the QuantaRDP Windows client + MSI. Tags named v* (e.g. v1.0.0) publish a release.
+on:
+  push:
+    branches: [ "main", "sync/**" ]
+    tags: [ "v*" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: quantardp-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VCPKG_ROOT: ${{ github.workspace }}\..\vcpkg
+  VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\..\vcpkg-cache,readwrite
+  WIX_VERSION: 6.0.2
+
+jobs:
+  build:
+    runs-on: windows-2022
+    env:
+      HAS_CERT: ${{ secrets.DYBER_SIGN_PFX_BASE64 != '' }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read vcpkg baseline
+        id: baseline
+        shell: pwsh
+        run: |
+          $b = (Get-Content quantardp/vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'
+          "commit=$b" >> $env:GITHUB_OUTPUT
+
+      - name: Set up vcpkg at baseline
+        shell: pwsh
+        run: |
+          git clone https://github.com/microsoft/vcpkg.git $env:VCPKG_ROOT
+          git -C $env:VCPKG_ROOT checkout ${{ steps.baseline.outputs.commit }}
+          & "$env:VCPKG_ROOT\bootstrap-vcpkg.bat" -disableMetrics
+          New-Item -ItemType Directory -Force "${{ github.workspace }}\..\vcpkg-cache" | Out-Null
+
+      - name: Cache vcpkg binaries
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}\..\vcpkg-cache
+          key: vcpkg-x64-windows-static-${{ hashFiles('quantardp/vcpkg.json') }}
+          restore-keys: vcpkg-x64-windows-static-
+
+      - name: Set up .NET + WiX
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Install WiX
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version $env:WIX_VERSION
+          wix extension add --global WixToolset.UI.wixext/$env:WIX_VERSION
+
+      - name: Import signing certificate
+        if: ${{ env.HAS_CERT == 'true' }}
+        env:
+          PFX_B64: ${{ secrets.DYBER_SIGN_PFX_BASE64 }}
+        shell: pwsh
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'dyber-sign.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_B64))
+          "DYBER_SIGN_PFX=$pfx" >> $env:GITHUB_ENV
+
+      - name: Build and package
+        shell: pwsh
+        env:
+          DYBER_SIGN_PFX_PASSWORD: ${{ secrets.DYBER_SIGN_PFX_PASSWORD }}
+        run: ./quantardp/build.ps1 -Package
+
+      - name: Verify PQC-capable OpenSSL is linked
+        shell: pwsh
+        run: |
+          $exe = Get-Item build/quantardp/stage/bin/QuantaRDP-session.exe
+          $hit = Select-String -Path $exe.FullName -Pattern 'X25519MLKEM768' -SimpleMatch -Quiet
+          if (-not $hit) { throw "X25519MLKEM768 not found in $($exe.Name): OpenSSL without ML-KEM was linked" }
+          Write-Host "OK: $($exe.Name) contains ML-KEM hybrid group support"
+
+      - name: Upload MSI
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuantaRDP-msi
+          path: build/quantardp/*.msi
+          if-no-files-found: error
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" build/quantardp/*.msi --title "QuantaRDP ${{ github.ref_name }}" --generate-notes

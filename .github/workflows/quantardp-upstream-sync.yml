@@ -1,0 +1,80 @@
+name: quantardp-upstream-sync
+
+# Weekly: if FreeRDP has a newer stable 3.x release than main contains,
+# merge it on a sync/upstream-<tag> branch and open a pull request.
+on:
+  schedule:
+    - cron: "0 6 * * MON"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Upstream tag to merge (default: latest 3.x release)"
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Find upstream release
+        id: find
+        run: |
+          git remote add upstream https://github.com/FreeRDP/FreeRDP.git
+          git fetch --no-tags upstream
+          git fetch upstream 'refs/tags/3.*:refs/tags/3.*'
+          tag="${{ inputs.tag }}"
+          if [ -z "$tag" ]; then
+            tag=$(git tag -l '3.*' | grep -E '^3\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if git merge-base --is-ancestor "$tag" HEAD; then
+            echo "main already contains $tag"
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          elif git ls-remote --exit-code origin "refs/heads/sync/upstream-$tag" >/dev/null; then
+            echo "sync/upstream-$tag already exists"
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Merge and open PR
+        if: steps.find.outputs.needed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.find.outputs.tag }}
+        run: |
+          git config user.name "dyber-sync[bot]"
+          git config user.email "dyber-sync@users.noreply.github.com"
+          branch="sync/upstream-$TAG"
+          git checkout -b "$branch"
+          if git merge --no-ff --no-edit -m "Merge FreeRDP $TAG" "$TAG"; then
+            # Keep the vcpkg manifest version in step with the FreeRDP release.
+            sed -i -E "s/\"version-string\": \"[^\"]+\"/\"version-string\": \"$TAG\"/" quantardp/vcpkg.json
+            git commit -am "dyber: bump version to $TAG" || true
+            git push origin "$branch"
+            gh pr create --base main --head "$branch" \
+              --title "Merge FreeRDP $TAG" \
+              --body "Automated merge of upstream FreeRDP release [$TAG](https://github.com/FreeRDP/FreeRDP/releases/tag/$TAG).
+
+          Before merging: check the quantardp-windows build for this branch (run it from the Actions tab if it did not start), then smoke-test the MSI against a test host."
+          else
+            git merge --abort
+            gh issue create --title "Upstream FreeRDP $TAG needs a manual merge" \
+              --body "Automatic merge of FreeRDP $TAG into main hit conflicts. Merge it locally:
+
+          \`\`\`
+          git fetch upstream --tags
+          git checkout -b $branch main
+          git merge $TAG
+          \`\`\`"
+            exit 1
+          fi

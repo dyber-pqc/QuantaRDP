@@ -1,0 +1,15 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "quantardp",
+  "version-string": "3.34.2",
+  "description": "QuantaRDP: Windows build of FreeRDP with post-quantum TLS (OpenSSL >= 3.5)",
+  "builtin-baseline": "39f6ab6a2d9b7d075787d795ee596677f08110dc",
+  "dependencies": [
+    { "name": "openssl", "version>=": "3.5.0" },
+    "zlib",
+    "cjson",
+    "sdl3",
+    "sdl3-ttf",
+    { "name": "sdl3-image", "default-features": false, "features": [ "png" ] }
+  ]
+}

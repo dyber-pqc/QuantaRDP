@@ -1,0 +1,20 @@
+<!--
+  QuantaRDP: extra WiX content merged by CPack into the generated sources.
+  Registers a ProgId for .rdp files and adds QuantaRDP to "Open with" without
+  taking over the default handler (mstsc stays default unless the user picks us).
+  Ids follow CPack's scheme: CM_CP_ (component) / CM_FP_ (file) + <component>.<install path>.
+-->
+<CPackWiXPatch>
+  <CPackWiXFragment Id="CM_CP_client.bin.QuantaRDP.exe">
+    <RegistryValue Root="HKLM" Key="Software\Classes\Dyber.QuantaRDP.File" Value="Remote Desktop Connection (QuantaRDP)" Type="string" />
+    <RegistryValue Root="HKLM" Key="Software\Classes\Dyber.QuantaRDP.File\DefaultIcon" Value="[#CM_FP_client.bin.QuantaRDP.exe],0" Type="string" />
+    <RegistryValue Root="HKLM" Key="Software\Classes\Dyber.QuantaRDP.File\shell\open" Value="&amp;Connect" Type="string" />
+    <RegistryValue Root="HKLM" Key="Software\Classes\Dyber.QuantaRDP.File\shell\open\command" Value="&quot;[#CM_FP_client.bin.QuantaRDP.exe]&quot; &quot;%1&quot;" Type="string" />
+    <RegistryValue Root="HKLM" Key="Software\Classes\Dyber.QuantaRDP.File\shell\edit" Value="&amp;Edit" Type="string" />
+    <RegistryValue Root="HKLM" Key="Software\Classes\Dyber.QuantaRDP.File\shell\edit\command" Value="&quot;[#CM_FP_client.bin.QuantaRDP.exe]&quot; /edit &quot;%1&quot;" Type="string" />
+    <RegistryValue Root="HKLM" Key="Software\Classes\.rdp\OpenWithProgids" Name="Dyber.QuantaRDP.File" Value="" Type="string" />
+    <Shortcut Id="DyberNetworkToolsShortcut" Directory="PROGRAM_MENU_FOLDER" Name="QuantaRDP Network Tools"
+              Description="Ping, traceroute, ports, DNS, RDP/TLS post-quantum check, speed and bandwidth tests"
+              Target="[#CM_FP_client.bin.QuantaRDP.exe]" Arguments="/tools" WorkingDirectory="INSTALL_ROOT" />
+  </CPackWiXFragment>
+</CPackWiXPatch>

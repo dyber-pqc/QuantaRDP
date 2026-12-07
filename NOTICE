@@ -1,0 +1,17 @@
+QuantaRDP
+Copyright (C) 2026 Dyber, Inc. (https://dyber.org)
+
+This product is a derivative work of FreeRDP (https://github.com/FreeRDP/FreeRDP),
+licensed under the Apache License, Version 2.0. FreeRDP copyright notices are kept
+in the source files and in the LICENSE file.
+
+Dyber, Inc. modifications and additions (client/QuantaRDP/, quantardp/,
+.github/workflows/quantardp-*.yml and libfreerdp/crypto/tls.c) are licensed under
+the Apache License, Version 2.0.
+
+Binary distributions also include third-party components under their own licenses,
+including OpenSSL (Apache-2.0), SDL3, SDL3_ttf and SDL3_image (zlib), FreeType
+(FreeType License), Brotli (MIT), bzip2 (bzip2 License), libpng (libpng License),
+zlib (zlib) and cJSON (MIT).
+
+Report security issues to security@dyber.org.

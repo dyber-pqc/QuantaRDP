@@ -1,0 +1,200 @@
+# QuantaRDP: maintainer guide
+
+QuantaRDP by [Dyber, Inc.](https://dyber.org) is a maintained Windows Remote Desktop client built from
+[FreeRDP](https://github.com/FreeRDP/FreeRDP). It adds an mstsc-style connection window, admin presets,
+built-in network tools, an MSI installer and post-quantum TLS key exchange (FIPS 203 ML-KEM hybrid).
+The product overview is in [`.github/README.md`](../.github/README.md). This page is for people who
+build, ship and maintain it.
+
+## What's in this fork
+
+All QuantaRDP changes live in new directories, so upstream releases merge cleanly:
+
+| Path | Purpose |
+|---|---|
+| `quantardp/` | Build manifest (`vcpkg.json`), CMake preset (`preload.cmake`), `build.ps1`, signing hook, OpenSSL PQC policies |
+| `client/QuantaRDP/` | `QuantaRDP.exe` launcher and network tools (Win32), default `quantardp.ini`, MSI config (`CMakeCPack.cmake`, `installer/`) |
+| `.github/workflows/quantardp-*.yml` | Windows build/package CI and the weekly upstream sync |
+| `.github/README.md`, `.github/SECURITY.md`, `NOTICE` | Repository front page, security policy, attribution |
+| `libfreerdp/crypto/tls.c` | The only upstream change: it logs the negotiated TLS protocol, cipher and key-exchange group |
+
+The FreeRDP build system picks up `client/QuantaRDP` by itself. Its `ModuleOptions.cmake` declares
+vendor `Dyber`, which matches `VENDOR` in `quantardp/preload.cmake`. No upstream CMake files are edited.
+
+The installed layout in `C:\Program Files\QuantaRDP\bin` is:
+
+- `QuantaRDP.exe`: the connection window and network tools. It has a Start Menu shortcut and is listed under "Open with" for `.rdp` files.
+- `QuantaRDP-session.exe`: the FreeRDP SDL3 client, started by the launcher. It runs the RDP session.
+- `openssl\pqc-{preferred,required,off}.cnf`: the TLS key-exchange policies.
+- `quantardp.ini`: the default managed settings.
+
+## Building locally
+
+Install the prerequisites once:
+
+```powershell
+winget install -e --source winget --id Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+winget install -e --id Kitware.CMake
+winget install -e --id Ninja-build.Ninja
+winget install -e --id NASM.NASM
+winget install -e --id Microsoft.DotNet.SDK.8
+git clone https://github.com/microsoft/vcpkg $env:USERPROFILE\vcpkg; & $env:USERPROFILE\vcpkg\bootstrap-vcpkg.bat -disableMetrics
+dotnet tool install --global wix --version 6.0.2
+wix extension add --global WixToolset.UI.wixext/6.0.2
+```
+
+Then build:
+
+```powershell
+.\quantardp\build.ps1            # binaries staged in build\quantardp\stage\bin
+.\quantardp\build.ps1 -Package   # also build\quantardp\QuantaRDP-<version>-x64.msi
+```
+
+The first build compiles OpenSSL, SDL3 and their dependencies through vcpkg, so it takes a while.
+Later builds reuse vcpkg's binary cache.
+
+## Deploying and presets
+
+To install silently, run `msiexec /i QuantaRDP-<version>-x64.msi /qn`. New versions upgrade old ones in
+place because the UpgradeCode never changes.
+
+Admin settings come from `quantardp.ini`. The launcher uses the first copy it finds:
+
+1. `%ProgramData%\Dyber\QuantaRDP\quantardp.ini`. Push this with GPO or Intune; you don't need to repackage.
+2. `C:\Program Files\QuantaRDP\bin\quantardp.ini`, the copy shipped in the MSI.
+
+| Section | What it controls |
+|---|---|
+| `[Defaults]` | Host and user, RD Gateway, `PQCMode`, and defaults for display, redirection and audio |
+| `[Lock]` | Settings users can't change, and `ForcedArgs` that are always appended |
+| `[Servers]` | Named hosts shown in the Computer box |
+| `[Tools]` | Speed test endpoints and the bandwidth test port |
+
+The comments in `client/QuantaRDP/quantardp.ini` explain each setting.
+
+Per-user data is kept in these places:
+
+- Last-used settings: `%APPDATA%\Dyber\QuantaRDP\Default.rdp`.
+- Recent hosts: `HKCU\Software\Dyber\QuantaRDP\MRU`.
+- Session logs: `%LOCALAPPDATA%\Dyber\QuantaRDP\logs`.
+
+The launcher never writes passwords to disk. The client asks for them when it connects.
+
+## Post-quantum TLS
+
+- OpenSSL **3.5 or later** is required, and `quantardp/vcpkg.json` enforces `openssl >= 3.5.0`.
+  OpenSSL 3.5 provides ML-KEM (FIPS 203), ML-DSA (FIPS 204) and SLH-DSA (FIPS 205).
+- RDP's TLS runs on OpenSSL, both for direct connections and through RD Gateway. It can therefore
+  negotiate the **X25519MLKEM768** hybrid group in TLS 1.3. NLA (CredSSP) runs inside that TLS
+  tunnel, so it is protected too.
+- **PQC Mode** (`PQCMode` in `quantardp.ini`) selects an OpenSSL policy through `OPENSSL_CONF`:
+  - **Preferred** (the default) tries the ML-KEM hybrids first and falls back to classical ECDHE.
+  - **Required** allows only TLS 1.3 with ML-KEM hybrids (`/tls:enforce:1.3`). Hosts without PQC support fail to connect.
+  - **Off** uses classical key exchange only.
+- Every session log contains a line like
+  `TLS negotiated: protocol=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384 group=X25519MLKEM768`.
+  Use it to confirm what each host actually negotiated. The **RDP / TLS / PQC** network tool
+  shows the same thing before you connect.
+
+Keep these limits in mind:
+
+- PQC key exchange happens only when the **server side** supports TLS 1.3 with ML-KEM hybrid groups.
+  The server side is the TLS stack of the RDP host or the RD Gateway. If it lacks that support,
+  *Preferred* falls back to classical key exchange and *Required* refuses to connect. Test each type
+  of host with Required before you enforce it.
+- ML-DSA and SLH-DSA are signature algorithms. They matter only if hosts present certificates signed
+  with them, which OpenSSL 3.5 can verify. Typical Windows RDP host certificates today are RSA or ECDSA.
+- This build uses OpenSSL's default algorithm implementations. It is **not** a FIPS 140-3 validated
+  configuration. That would need OpenSSL's separately validated FIPS provider with FIPS mode enabled.
+
+## Network tools
+
+You can open the network tools in three ways:
+
+- **Tools...** in the connection window.
+- The *QuantaRDP Network Tools* Start Menu shortcut.
+- `QuantaRDP.exe /tools [host]` from a command line.
+
+They run in their own window, so they stay open while a session is connected. You can copy the output
+or save it as a text report for a support ticket.
+
+| Tool | PowerShell / CLI equivalent | What it shows |
+|---|---|---|
+| Ping | `Test-Connection`, `ping` (`-t` = Count 0) | ICMP echo over IPv4 and IPv6: round-trip time, TTL and loss |
+| Traceroute | `Test-NetConnection -TraceRoute`, `tracert` | Each hop with its times and, optionally, its name |
+| TCP port | `Test-NetConnection -Port` | Whether each address and port is open, refused or filtered; connect time; source address |
+| UDP port | (UDP probe) | Closed (ICMP unreachable), open (got a reply) or open\|filtered |
+| DNS lookup | `Resolve-DnsName`, `nslookup` | A/AAAA/CNAME/MX/NS/PTR/SOA/SRV/TXT records, from the system resolver or a DNS server you name |
+| Route | `Find-NetRoute`, `route print` | Interface, source address, next hop, metric and MTU |
+| RDP / TLS / PQC | (none) | Security layer (TLS or NLA), TLS version, cipher, **key-exchange group (ML-KEM or not)**, whether *Required* would work, certificate details, Windows trust result |
+| HTTP(S) | `Invoke-WebRequest` | Status line and headers, plus TLS and PQC details for https. For RD Gateway, use `https://<gw>/remoteDesktopGateway/` and expect a 401 |
+| IP config | `ipconfig /all`, `Get-NetIPConfiguration` | Adapters, addresses, gateways and DNS servers |
+| Connections | `netstat -ano`, `Get-NetTCPConnection` | TCP and UDP endpoints with their PID and process, filtered by the Ports box |
+| Full check | (none) | DNS, route, ping, TCP, UDP 3389 and RDP/TLS, followed by a pass/fail summary |
+| Speed test | speedtest.net, `speedtest` CLI | Idle latency and jitter, multi-stream HTTPS download and upload, latency under load (bufferbloat), RDP guidance |
+| Bandwidth | `iperf3 -c` | Host-to-host TCP upload, TCP download (with RTT and retransmits), and UDP at a set rate with loss, jitter and reordering |
+| BW server | `iperf3 -s` | Server for the bandwidth test on TCP and UDP port 5201. Also available as `QuantaRDP.exe /bwserver` |
+
+The Ports box accepts a single port (`3389`), a list (`3389,443`) or a range (`3380-3390`). You can
+also enter a host as `host:port`.
+
+**Speed test** sends its requests to the URLs in the `[Tools]` section of `quantardp.ini`. By default
+these are Cloudflare's speed test endpoints; `{bytes}` in the download URL is replaced with the transfer
+size. Requests go through WinHTTP, so the system or PAC proxy applies. To measure the path to your own
+datacenter, point the URLs at an internal endpoint.
+
+**Bandwidth** tests one specific path, for example from a client to an RDP host:
+
+1. On the far end, run **BW server** or `QuantaRDP.exe /bwserver`.
+2. On this end, put that host in the Host box and run **Bandwidth**.
+
+*Duration* applies to each of the three tests. *UDP rate* is the UDP load to offer; raise it until loss
+appears to find the clean capacity of the path. The protocol is QuantaRDP's own, documented at the top
+of `client/QuantaRDP/launcher/bwtest.cpp`. It does not work with iperf3.
+
+## Code signing
+
+`quantardp/cpack-sign.cmake` signs the staged `.exe` files and the final `.msi` when one of these is set:
+
+- `DYBER_SIGN_THUMBPRINT`: a certificate in the Windows certificate store. This includes hardware tokens and EV certificates.
+- `DYBER_SIGN_PFX` together with `DYBER_SIGN_PFX_PASSWORD`.
+
+For CI, add two repository secrets: `DYBER_SIGN_PFX_BASE64` (the .pfx file in base64) and
+`DYBER_SIGN_PFX_PASSWORD`.
+
+## Releases
+
+Push a tag such as `v1.0.0`. The *quantardp-windows* workflow then builds the MSI and attaches it to a
+GitHub release.
+
+## Staying current with upstream
+
+- Branch `main` holds FreeRDP's latest 3.x release plus the QuantaRDP changes. The `upstream` remote points at FreeRDP.
+- The `quantardp-upstream-sync` workflow runs every Monday. When FreeRDP ships a new 3.x tag, it
+  merges the tag on a branch named `sync/upstream-<tag>` and opens a PR. If the merge conflicts, it
+  opens an issue instead.
+  - Pull requests opened with the default `GITHUB_TOKEN` don't trigger other workflows. Either run
+    *quantardp-windows* on the sync branch from the Actions tab, or give the sync job a PAT.
+- To merge a release by hand:
+
+  ```powershell
+  git fetch upstream --tags
+  git checkout -b sync/upstream-3.x.y main
+  git merge 3.x.y
+  ```
+
+- To update vcpkg dependencies such as OpenSSL, set `builtin-baseline` in `quantardp/vcpkg.json` to a
+  newer microsoft/vcpkg commit and rebuild.
+- Upstream's own workflows (the files in `.github/workflows/` without the `quantardp-` prefix) are in
+  the fork too. Turn off the scheduled ones you don't want with `gh workflow disable <name>`. Don't
+  delete them: that would cause merge conflicts later.
+
+## Security
+
+Report vulnerabilities privately to **security@dyber.org**. The full policy is in
+[`.github/SECURITY.md`](../.github/SECURITY.md).
+
+## License
+
+FreeRDP is licensed under Apache-2.0, and so are the Dyber, Inc. additions. Keep `LICENSE`, `NOTICE`
+and the upstream notices in everything you ship. Copyright (C) 2026 Dyber, Inc.
