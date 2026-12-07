@@ -126,9 +126,12 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
-          dotnet nuget push build/quantardp/package/*.nupkg `
-            --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" `
-            --api-key "${{ github.token }}" --skip-duplicate
+          foreach ($pkg in Get-Item build/quantardp/package/*.nupkg) {
+            dotnet nuget push $pkg.FullName `
+              --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" `
+              --api-key "${{ github.token }}" --skip-duplicate
+            if ($LASTEXITCODE) { throw "dotnet nuget push failed ($LASTEXITCODE)" }
+          }
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
