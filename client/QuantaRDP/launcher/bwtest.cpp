@@ -303,13 +303,24 @@ HttpResult HttpTransfer(HINTERNET session, const std::wstring& url, DWORD upload
 		r.error = Fmt(L"server answered HTTP %lu", status);
 		return r;
 	}
+	// Read what has arrived, not a fixed amount: a synchronous WinHttpReadData waits until
+	// its buffer is full, so on a slow link a large buffer would hide all progress (and the
+	// stop request) for many seconds.
 	std::vector<char> buf(256 * 1024);
 	for (;;)
 	{
 		if (stop())
 			break;
+		DWORD avail = 0;
+		if (!WinHttpQueryDataAvailable(req.get(), &avail))
+		{
+			r.error = WinHttpErr(GetLastError());
+			return r;
+		}
+		if (avail == 0)
+			break; // end of response
 		DWORD got = 0;
-		if (!WinHttpReadData(req.get(), buf.data(), (DWORD)buf.size(), &got))
+		if (!WinHttpReadData(req.get(), buf.data(), std::min<DWORD>(avail, (DWORD)buf.size()), &got))
 		{
 			r.error = WinHttpErr(GetLastError());
 			return r;
@@ -436,6 +447,10 @@ PhaseResult RunHttpPhase(HINTERNET ses, const std::wstring& transferUrl, const s
 		res.avgBps = (double)res.bytes * 8000.0 / (stopT - start);
 	res.error = firstErr;
 	res.ok = res.bytes > 0;
+	if (!res.ok && res.error.empty() && !ctx.cancelled())
+		res.error = Fmt(L"no data arrived in %d s. The connection may be very slow, or a proxy or security "
+		                L"product may be holding the transfer until it completes.",
+		                durationSec);
 	return res;
 }
 
