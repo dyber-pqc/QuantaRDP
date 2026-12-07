@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright (C) 2026 Dyber, Inc. -->
+<!-- QuantaRDP package: a Chocolatey-format NuGet package that installs the MSI. Built by quantardp/pack.ps1. -->
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>quantardp</id>
+    <version>$version$</version>
+    <title>QuantaRDP</title>
+    <authors>Dyber, Inc.</authors>
+    <owners>Dyber, Inc.</owners>
+    <copyright>Copyright (C) 2026 Dyber, Inc.</copyright>
+    <license type="expression">Apache-2.0</license>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <projectUrl>https://dyber.org</projectUrl>
+    <icon>icon.png</icon>
+    <readme>README.md</readme>
+    <repository type="git" url="https://github.com/dyber-pqc/QuantaRDP" />
+    <summary>Post-quantum Remote Desktop client for Windows, based on FreeRDP.</summary>
+    <description>QuantaRDP is a Remote Desktop (RDP) client for Windows by Dyber, Inc., based on FreeRDP. It works like the built-in Remote Desktop Connection and adds hybrid ML-KEM (FIPS 203) TLS key exchange, admin-managed presets, network diagnostics (ping, traceroute, ports, DNS, RDP/TLS post-quantum check, speed and bandwidth tests) and an MSI installer.</description>
+    <releaseNotes>https://github.com/dyber-pqc/QuantaRDP/releases/tag/v$version$</releaseNotes>
+    <tags>rdp remote-desktop mstsc post-quantum pqc ml-kem fips-203 freerdp dyber</tags>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+    <file src="icon.png" target="" />
+    <file src="README.md" target="" />
+  </files>
+</package>

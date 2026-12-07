@@ -164,8 +164,25 @@ For CI, add two repository secrets: `DYBER_SIGN_PFX_BASE64` (the .pfx file in ba
 
 ## Releases
 
-Push a tag such as `v1.0.0`. The *quantardp-windows* workflow then builds the MSI and attaches it to a
-GitHub release.
+Push a tag named `v` plus the MSI version, which is the FreeRDP version QuantaRDP is built on:
+
+```powershell
+git tag -a v3.34.2 -m "QuantaRDP 3.34.2"
+git push origin v3.34.2
+```
+
+For a second QuantaRDP release on the same FreeRDP version, add a suffix: `v3.34.2-1`. The workflow
+rejects a tag that does not start with the MSI version. For a tag, the *quantardp-windows* workflow:
+
+1. Builds the MSI and the package `quantardp.<version>.nupkg` (`quantardp/pack.ps1`): a Chocolatey-format
+   NuGet package that embeds the MSI and installs it silently. Its metadata is in `quantardp/package/`.
+2. Writes `SHA256SUMS.txt` for the MSI and the package.
+3. Pushes the package to GitHub Packages (`https://nuget.pkg.github.com/dyber-pqc/index.json`). The nuspec's
+   `repository` element links it to this repository, so it appears under Packages.
+4. Creates the GitHub release with the MSI, the package, the checksums and generated release notes.
+
+Every other build uploads the same files as a workflow artifact. To build the package locally:
+`.\quantardp\pack.ps1 -Msi build\quantardp\QuantaRDP-3.34.2-x64.msi -Version 3.34.2`.
 
 ## Staying current with upstream
 

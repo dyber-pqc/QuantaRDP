@@ -92,7 +92,15 @@ channel with **NIST-standardized post-quantum cryptography**:
 ## Quick Start
 
 1. Download `QuantaRDP-<version>-x64.msi` from [Releases](https://github.com/dyber-pqc/QuantaRDP/releases) and install it.
-   For a silent install, run `msiexec /i QuantaRDP-<version>-x64.msi /qn`.
+   For a silent install, run `msiexec /i QuantaRDP-<version>-x64.msi /qn`. Each release lists SHA-256
+   checksums in `SHA256SUMS.txt`.
+
+   Or install the `quantardp` package from [GitHub Packages](https://github.com/dyber-pqc/QuantaRDP/pkgs/nuget/quantardp)
+   with Chocolatey. GitHub asks for a token with the `read:packages` scope, even for public packages:
+
+   ```powershell
+   choco install quantardp --source https://nuget.pkg.github.com/dyber-pqc/index.json --user <github-user> --password <token>
+   ```
 2. Start **QuantaRDP** from the Start Menu, enter a computer name, then click **Connect**.
 3. To check whether a host negotiates post-quantum key exchange, click **Tools...**, enter the host and click
    **RDP / TLS / PQC**. You can also read the `TLS negotiated:` line in the session log

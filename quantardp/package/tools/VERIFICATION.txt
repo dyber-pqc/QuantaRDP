@@ -1,0 +1,13 @@
+VERIFICATION
+
+This package embeds QuantaRDP-<version>-x64.msi, built by the quantardp-windows GitHub Actions
+workflow of https://github.com/dyber-pqc/QuantaRDP from the tag matching this package version.
+
+To verify it:
+1. Download QuantaRDP-<version>-x64.msi and SHA256SUMS.txt from
+   https://github.com/dyber-pqc/QuantaRDP/releases/tag/v<version>
+2. Compare the checksum of the MSI in this package's tools folder with SHA256SUMS.txt:
+   Get-FileHash .\tools\QuantaRDP-<version>-x64.msi -Algorithm SHA256
+
+The MSI is licensed under the Apache License 2.0; third-party components are listed in NOTICE.
+Report security issues to security@dyber.org.
