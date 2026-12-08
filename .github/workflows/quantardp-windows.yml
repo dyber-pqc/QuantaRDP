@@ -105,6 +105,9 @@ jobs:
             }
             $version = $tag
           }
+          # A release of the same upstream version (v3.34.2-1) is a package fix, not a pre-release:
+          # NuGet/Chocolatey would treat "3.34.2-1" as pre-release, so use Chocolatey's 3.34.2.1 form.
+          $version = $version -replace '^(\d+\.\d+\.\d+)-(\d+)$', '$1.$2'
           ./quantardp/pack.ps1 -Msi $msi.FullName -Version $version -OutDir build/quantardp/package
           $files = @($msi) + (Get-Item build/quantardp/package/*.nupkg)
           $sums = foreach ($f in $files) { "$((Get-FileHash $f -Algorithm SHA256).Hash.ToLower())  $($f.Name)" }
