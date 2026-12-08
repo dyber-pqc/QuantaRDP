@@ -52,19 +52,55 @@ channel with **NIST-standardized post-quantum cryptography**:
 
 ## Architecture
 
+![QuantaRDP architecture: the launcher starts the session client, which connects to the RDP host or RD Gateway over TLS 1.3 with X25519MLKEM768](diagrams/architecture.png)
+
+<details>
+<summary>📟 Plain-text version</summary>
+
+```text
+╔══════════════════════════╗                                  ╔══════════════════════════╗
+║  QuantaRDP.exe           ║                                  ║  RDP host / RD Gateway   ║
+║  launcher, presets,      ║                                  ║                          ║
+║  network tools           ║                                  ║                          ║
+║        ┃ starts          ║   TLS 1.3, X25519MLKEM768        ║                          ║
+║  ╭─────▼──────────────╮  ║  ══════════════════════════════  ║  ╭────────────────────╮  ║
+║  │ QuantaRDP-session  │══╬══  NLA / CredSSP                 ║══│  TLS stack with    │  ║
+║  │ FreeRDP SDL3 client│  ║    RDP: graphics, input,         ║  │  ML-KEM hybrid     │  ║
+║  │ OpenSSL 3.5        │  ║    clipboard, drives, audio      ║  │  groups            │  ║
+║  ╰────────────────────╯  ║  ══════════════════════════════  ║  ╰────────────────────╯  ║
+╚══════════════════════════╝                                  ╚══════════════════════════╝
 ```
-┌──────────────────────────┐                                  ┌──────────────────────────┐
-│  QuantaRDP.exe           │                                  │  RDP host / RD Gateway   │
-│  launcher, presets,      │                                  │                          │
-│  network tools           │                                  │                          │
-│        │ starts          │   TLS 1.3, X25519MLKEM768        │                          │
-│  ┌─────▼──────────────┐  │  ══════════════════════════════  │  ┌────────────────────┐  │
-│  │ QuantaRDP-session  │──│──  NLA / CredSSP                 │──│  TLS stack with    │  │
-│  │ FreeRDP SDL3 client│  │    RDP: graphics, input,         │  │  ML-KEM hybrid     │  │
-│  │ OpenSSL 3.5        │  │    clipboard, drives, audio      │  │  groups            │  │
-│  └────────────────────┘  │  ══════════════════════════════  │  └────────────────────┘  │
-└──────────────────────────┘                                  └──────────────────────────┘
+
+</details>
+
+<details>
+<summary>🧜 Mermaid source</summary>
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Segoe UI, Roboto, Helvetica Neue, Helvetica, Arial, sans-serif","primaryColor":"#2e1065","primaryTextColor":"#fdf4ff","primaryBorderColor":"#f0abfc","lineColor":"#22d3ee","textColor":"#fdf4ff","edgeLabelBackground":"#1e1b4b","clusterBkg":"#140b2e","clusterBorder":"#c084fc","titleColor":"#f5d0fe"},"flowchart":{"curve":"basis","padding":16,"nodeSpacing":45,"rankSpacing":70}}}%%
+flowchart LR
+  subgraph n0["🚀 <b>QuantaRDP.exe</b>"]
+    direction TB
+    n0_info["launcher, presets, network tools"]
+    n2("💻 <b>QuantaRDP-session</b><br/>FreeRDP SDL3 client<br/>OpenSSL 3.5")
+  end
+  subgraph n1["🖥️ <b>RDP host / RD Gateway</b>"]
+    n3("🔐 <b>TLS stack with ML-KEM hybrid groups</b>")
+  end
+  n0_info -->|"starts"| n2
+  n2 ===|"TLS 1.3, X25519MLKEM768<br/>NLA / CredSSP<br/>RDP: graphics, input, clipboard, drives, audio"| n3
+  classDef leaf fill:#2e1065,stroke:#f0abfc,color:#fdf4ff,stroke-width:2px
+  classDef info fill:transparent,stroke:#a855f7,color:#e9d5ff,stroke-dasharray:4 3
+  classDef note fill:#1e1b4b,stroke:#f472b6,color:#fdf4ff,stroke-dasharray:2 2
+  class n2,n3 leaf
+  class n0_info info
+  style n0 fill:#140b2e,stroke:#c084fc,color:#f5d0fe,stroke-width:2px
+  style n1 fill:#140b2e,stroke:#c084fc,color:#f5d0fe,stroke-width:2px
+  linkStyle 0 stroke:#22d3ee,stroke-width:2px,color:#fdf4ff
+  linkStyle 1 stroke:#f472b6,stroke-width:4px,color:#fdf4ff
 ```
+
+</details>
 
 ## Features
 
