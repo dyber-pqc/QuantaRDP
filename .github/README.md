@@ -52,7 +52,7 @@ channel with **NIST-standardized post-quantum cryptography**:
 │  QuantaRDP.exe           │                                  │  RDP host / RD Gateway   │
 │  launcher, presets,      │                                  │                          │
 │  network tools           │                                  │                          │
-│        │ starts          │   TLS 1.3, X25519MLKEM768         │                          │
+│        │ starts          │   TLS 1.3, X25519MLKEM768        │                          │
 │  ┌─────▼──────────────┐  │  ══════════════════════════════  │  ┌────────────────────┐  │
 │  │ QuantaRDP-session  │──│──  NLA / CredSSP                 │──│  TLS stack with    │  │
 │  │ FreeRDP SDL3 client│  │    RDP: graphics, input,         │  │  ML-KEM hybrid     │  │
