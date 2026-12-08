@@ -105,6 +105,11 @@ struct Profile
 	PqcPolicy pqc = PqcPolicy::Prefer;
 	std::wstring extraArgs;
 
+	// Saved-PC metadata (QuantaRDP keys; mstsc ignores them)
+	std::wstring displayName;   // friendly name shown in the home window
+	std::wstring lastLog;       // session log of the last connection
+	std::wstring lastConnected; // local time of the last connection, "YYYY-MM-DD HH:MM"
+
 	// Lines from an opened .rdp file we don't model; written back unchanged on save.
 	std::vector<std::wstring> passthrough;
 };

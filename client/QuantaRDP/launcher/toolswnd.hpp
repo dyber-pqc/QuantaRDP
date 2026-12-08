@@ -13,6 +13,7 @@ struct ToolsSettings
 	int speedStreams = 4;              // [Tools] SpeedStreams
 	int bandwidthPort = 5201;          // [Tools] BandwidthPort
 	bool startBandwidthServer = false; // /bwserver: start the server immediately
+	bool runRdpCheck = false;          // /check: run the RDP / TLS / PQC check immediately
 };
 
 /* Show the Network Tools window (modal, top-level). */

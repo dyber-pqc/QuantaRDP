@@ -23,14 +23,19 @@ It works like the built-in Remote Desktop Connection (mstsc) and adds **post-qua
 admin-managed presets, built-in network diagnostics and an MSI installer. It tracks upstream FreeRDP releases.
 
 <p align="center">
-  <img src="screenshots/1-collapsed.png" alt="QuantaRDP connection window" width="380" />
-  &nbsp;
-  <img src="screenshots/6-advanced.png" alt="Advanced tab with server authentication, RD Gateway and PQC Mode" width="300" />
+  <img src="screenshots/home-dark.png" alt="QuantaRDP home window: saved PCs as cards with post-quantum, classical and PQC-required badges" width="820" />
 </p>
 
-More screenshots: [General](screenshots/2-general.png), [Display](screenshots/3-display.png),
-[Local Resources](screenshots/4-resources.png), [Experience](screenshots/5-experience.png),
-[RD Gateway settings](screenshots/7-gateway.png).
+Saved PCs appear as cards, like the Windows App. Each card shows the key exchange its last session
+actually negotiated: **Post-quantum** (X25519MLKEM768) or **Classical**, read from the session log.
+
+| Quick Connect (mstsc style) | Advanced tab with PQC Mode |
+| :---: | :---: |
+| <img src="screenshots/quick-connect.png" alt="Remote Desktop Connection window" width="380" /> | <img src="screenshots/quick-connect-advanced.png" alt="Advanced tab with server authentication, RD Gateway and PQC Mode" width="300" /> |
+| **Add PC** | **When a PC can't do post-quantum** |
+| <img src="screenshots/add-pc.png" alt="Add PC dialog" width="300" /> | <img src="screenshots/pqc-required.png" alt="Post-quantum key exchange isn't available dialog, with Connect with PQC Preferred and Check this computer" width="420" /> |
+
+More: [light theme](screenshots/home-light.png), [Settings](screenshots/settings.png).
 
 ## Why Post-Quantum?
 
@@ -63,8 +68,14 @@ channel with **NIST-standardized post-quantum cryptography**:
 
 ## Features
 
-- **mstsc-style connection window**: General, Display, Local Resources and Advanced tabs. It reads and
-  writes standard `.rdp` files and is registered under "Open with" for them.
+- **Home window like the Windows App**: saved PCs as cards that show whether the last session used
+  post-quantum key exchange, with search, Add PC, light and dark themes, and keyboard navigation.
+- **Quick Connect like mstsc**: the classic Remote Desktop Connection dialog with General, Display, Local
+  Resources, Experience and Advanced tabs. It reads and writes standard `.rdp` files and is registered under
+  "Open with" for them. It also edits every setting of a saved PC.
+- **Native Windows dialogs**: the Windows Security sign-in prompt with "Remember me" (Windows Credential
+  Manager), certificate warnings like mstsc, and clear messages when a connection fails, including a PC that
+  can't do post-quantum key exchange while PQC Mode is Required.
 - **PQC Mode**: `Preferred` (default) tries ML-KEM hybrids first and falls back to classical; `Required` allows
   only TLS 1.3 with ML-KEM and fails otherwise; `Off` is classical only. Admins can lock the setting.
 - **Managed deployment**: an MSI with in-place upgrades, plus `quantardp.ini` from `%ProgramData%` for presets
@@ -101,18 +112,21 @@ channel with **NIST-standardized post-quantum cryptography**:
    ```powershell
    choco install quantardp --source https://nuget.pkg.github.com/dyber-pqc/index.json --user <github-user> --password <token>
    ```
-2. Start **QuantaRDP** from the Start Menu, enter a computer name, then click **Connect**.
-3. To check whether a host negotiates post-quantum key exchange, click **Tools...**, enter the host and click
-   **RDP / TLS / PQC**. You can also read the `TLS negotiated:` line in the session log
-   (`%LOCALAPPDATA%\Dyber\QuantaRDP\logs`).
+2. Start **QuantaRDP** from the Start Menu. Click **Add PC** to save a computer, or **Quick connect** to
+   connect once. Click a PC's card to connect.
+3. After a session, the card shows the key exchange it negotiated, for example **Post-quantum
+   (X25519MLKEM768)**. To check a PC before connecting, choose **Check PQC support** from the card's menu
+   (or **Network tools > RDP / TLS / PQC**). Each session log in `%LOCALAPPDATA%\Dyber\QuantaRDP\logs`
+   has a `TLS negotiated:` line.
 
 Command line:
 
 ```powershell
-QuantaRDP.exe                      # connection window
+QuantaRDP.exe                      # home window: saved PCs, Quick connect, settings
+QuantaRDP.exe /classic             # the Remote Desktop Connection dialog only
 QuantaRDP.exe server.rdp           # connect with a saved .rdp file
-QuantaRDP.exe /edit server.rdp     # open a .rdp file for editing
-QuantaRDP.exe /tools [host]        # network tools
+QuantaRDP.exe /edit server.rdp     # edit a .rdp file
+QuantaRDP.exe /tools [host]        # network tools (add /check to run the RDP / TLS / PQC check)
 QuantaRDP.exe /bwserver            # bandwidth test server (TCP + UDP port 5201)
 ```
 
@@ -129,6 +143,7 @@ PQCMode=preferred        ; preferred | required | off
 
 [Lock]
 PQCMode=1                ; users cannot change it
+SavedCredentials=1       ; no "Remember me" in the sign-in prompt
 
 [Servers]
 Jump Host=jump.example.com
@@ -158,7 +173,9 @@ The [maintainer guide](../quantardp/README.md#building-locally) lists the one-ti
   use ML-DSA or SLH-DSA certificates.
 - QuantaRDP uses the OpenSSL 3.5 implementations of ML-KEM, ML-DSA and SLH-DSA. This build is **not** a
   FIPS 140-3 validated module configuration.
-- The launcher never writes passwords to disk.
+- Passwords are never written to `.rdp` files. If you tick **Remember me** in the sign-in prompt, the password
+  is stored in Windows Credential Manager (`QuantaRDP/TERMSRV/<host>`), protected by Windows for your account.
+  Saved credentials that fail are removed. Administrators can turn the option off with `[Lock] SavedCredentials=1`.
 
 Report vulnerabilities privately to **security@dyber.org**. Do not open a public issue for them.
 See [SECURITY.md](SECURITY.md).

@@ -35,6 +35,10 @@
 #include "sdl_select_list.hpp"
 #include "sdl_connection_dialog.hpp"
 
+#if defined(QUANTARDP_NATIVE_DIALOGS)
+#include "native_dialogs.h" /* QuantaRDP: Windows Security prompt and task dialogs */
+#endif
+
 enum
 {
 	SHOW_DIALOG_ACCEPT_REJECT = 1,
@@ -479,6 +483,13 @@ DWORD sdl_verify_certificate_ex(freerdp* instance, const char* host, UINT16 port
 
 BOOL sdl_cert_dialog_show(const char* title, const char* message)
 {
+#if defined(QUANTARDP_NATIVE_DIALOGS)
+	{
+		const int native = quantardp_cert_prompt(title, message);
+		if (native >= 0)
+			return sdl_push_user_event(SDL_EVENT_USER_CERT_RESULT, static_cast<Sint32>(native));
+	}
+#endif
 	int buttonid = -1;
 	enum
 	{
@@ -520,6 +531,14 @@ BOOL sdl_cert_dialog_show(const char* title, const char* message)
 
 BOOL sdl_message_dialog_show(const char* title, const char* message, Sint32 flags)
 {
+#if defined(QUANTARDP_NATIVE_DIALOGS)
+	{
+		const int native =
+		    quantardp_message_prompt(title, message, (flags & SHOW_DIALOG_ACCEPT_REJECT) ? 1 : 0);
+		if (native >= 0)
+			return sdl_push_user_event(SDL_EVENT_USER_SHOW_RESULT, static_cast<Sint32>(native));
+	}
+#endif
 	int buttonid = -1;
 	enum
 	{
@@ -558,6 +577,18 @@ BOOL sdl_message_dialog_show(const char* title, const char* message, Sint32 flag
 
 BOOL sdl_auth_dialog_show(const SDL_UserAuthArg* args)
 {
+#if defined(QUANTARDP_NATIVE_DIALOGS)
+	{
+		char* nuser = nullptr;
+		char* ndomain = nullptr;
+		char* npwd = nullptr;
+		const int native = quantardp_auth_prompt(args->result, args->title, args->user, args->domain,
+		                                         &nuser, &ndomain, &npwd);
+		if (native >= 0)
+			return sdl_push_user_event(SDL_EVENT_USER_AUTH_RESULT, nuser, ndomain, npwd,
+			                           native > 0 ? 1 : -1);
+	}
+#endif
 	const std::vector<std::string> auth = { "Username:        ", "Domain:          ",
 		                                    "Password:        " };
 	const std::vector<std::string> authPin = { "Device:       ", "PIN:        " };

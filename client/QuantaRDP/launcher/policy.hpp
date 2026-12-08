@@ -27,6 +27,7 @@ struct Policy
 	bool lockPqc = false;               // user cannot change PQC policy
 	bool lockExtraArgs = false;         // hide "additional arguments" field
 	bool allowSavePassword = false;     // reserved; passwords are never written to .rdp files
+	bool allowSavedCredentials = true;  // "Remember me" (Windows Credential Manager); [Lock] SavedCredentials=1 turns it off
 	std::wstring forcedArgs;            // always appended after user args (admin only)
 
 	// [Tools] - Network Tools speed / bandwidth test endpoints

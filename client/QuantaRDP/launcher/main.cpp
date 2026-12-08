@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Dyber, Inc.
-// QuantaRDP launcher: a Remote Desktop Connection (mstsc) style dialog in front of the
-// FreeRDP SDL3 client. It owns connection profiles (.rdp files), admin presets
+// QuantaRDP launcher. The home window (home.cpp) lists saved PCs like the Windows App; the
+// classic Remote Desktop Connection (mstsc) dialog in this file is Quick Connect and the full
+// settings editor. The launcher owns connection profiles (.rdp files), admin presets
 // (quantardp.ini), the post-quantum TLS policy and per-session logging, then starts the
-// client with the matching command line.
+// FreeRDP SDL3 client with the matching command line (session.cpp).
 //
-//   QuantaRDP.exe                    show the connection dialog
+//   QuantaRDP.exe                    home window: saved PCs, Quick Connect, settings
+//   QuantaRDP.exe /classic           the Remote Desktop Connection dialog only
 //   QuantaRDP.exe file.rdp           connect using file.rdp (like double-clicking in Explorer)
-//   QuantaRDP.exe /edit file.rdp     open file.rdp in the dialog
-//   QuantaRDP.exe /tools [host]      open the Network Tools window
+//   QuantaRDP.exe /edit file.rdp     edit file.rdp in the Remote Desktop Connection dialog
+//   QuantaRDP.exe /tools [host]      open the Network Tools window (/check: run the PQC check)
 //   QuantaRDP.exe /bwserver          open Network Tools and start the bandwidth test server
 
 #include <windows.h>
@@ -24,9 +26,13 @@
 #include <string>
 #include <vector>
 
+#include "classic.hpp"
+#include "home.hpp"
 #include "policy.hpp"
 #include "profile.hpp"
 #include "resource.h"
+#include "session.hpp"
+#include "theme.hpp"
 #include "toolswnd.hpp"
 
 namespace
@@ -80,41 +86,21 @@ struct App
 	std::wstring gatewayHost;
 	HFONT bannerSmall = nullptr;
 	HFONT bannerLarge = nullptr;
+	HFONT optionsFont = nullptr;
+	HFONT optionsGlyph = nullptr;
 	HICON bannerIcon = nullptr;
 	std::vector<HICON> groupIcons;
+	std::wstring editPath; // /edit or a saved PC: Save writes here, the main button saves and closes
+	ClassicResult result = ClassicResult::Cancel;
 };
 App g;
 
 // ---------------------------------------------------------------------------
 // Paths, registry, small helpers
 
-std::wstring KnownFolder(REFKNOWNFOLDERID id)
-{
-	PWSTR p = nullptr;
-	std::wstring out;
-	if (SUCCEEDED(SHGetKnownFolderPath(id, KF_FLAG_CREATE, nullptr, &p)))
-		out = p;
-	CoTaskMemFree(p);
-	return out;
-}
-
-std::wstring AppDataDir(REFKNOWNFOLDERID base, const wchar_t* sub = nullptr)
-{
-	std::wstring dir = KnownFolder(base) + L"\\" DYBER_VENDOR L"\\" DYBER_PRODUCT;
-	if (sub)
-		dir += std::wstring(L"\\") + sub;
-	SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr);
-	return dir;
-}
-
 std::wstring DefaultRdpPath()
 {
 	return AppDataDir(FOLDERID_RoamingAppData) + L"\\Default.rdp";
-}
-
-std::wstring LogDir()
-{
-	return AppDataDir(FOLDERID_LocalAppData, L"logs");
 }
 
 std::wstring GetText(HWND page, int id)
@@ -219,100 +205,6 @@ void SaveShowOptions(bool on)
 	}
 }
 
-void StartSelf(const std::wstring& args)
-{
-	wchar_t self[MAX_PATH * 2] = {};
-	GetModuleFileNameW(nullptr, self, ARRAYSIZE(self));
-	std::wstring cmd = QuoteArg(self) + L" " + args;
-	std::vector<wchar_t> buf(cmd.begin(), cmd.end());
-	buf.push_back(L'\0');
-	STARTUPINFOW si{ sizeof(si) };
-	PROCESS_INFORMATION pi{};
-	if (CreateProcessW(self, buf.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi))
-	{
-		CloseHandle(pi.hThread);
-		CloseHandle(pi.hProcess);
-	}
-}
-
-// ---------------------------------------------------------------------------
-// Launch
-
-bool LaunchClient(HWND owner, const Profile& p)
-{
-	const std::wstring dir = ExeDirectory();
-	const std::wstring exe = dir + DYBER_CLIENT_EXE;
-	if (!PathFileExistsW(exe.c_str()))
-	{
-		ErrorBox(owner, L"The remote desktop client was not found:\n" + exe +
-		                    L"\n\nReinstall QuantaRDP to repair it.");
-		return false;
-	}
-
-	// TLS key-exchange policy, applied by OpenSSL inside the client.
-	const std::wstring cnf = dir + L"openssl\\pqc-" + PqcPolicyName(p.pqc) + L".cnf";
-	if (!PathFileExistsW(cnf.c_str()))
-	{
-		ErrorBox(owner, L"The security policy file is missing:\n" + cnf +
-		                    L"\n\nReinstall QuantaRDP to repair it.");
-		return false;
-	}
-	SetEnvironmentVariableW(L"OPENSSL_CONF", cnf.c_str());
-
-	// One log file per session; includes the negotiated TLS protocol, cipher and
-	// key-exchange group (e.g. X25519MLKEM768) for auditing.
-	wchar_t stamp[32] = {};
-	const time_t now = time(nullptr);
-	tm local{};
-	localtime_s(&local, &now);
-	wcsftime(stamp, ARRAYSIZE(stamp), L"%Y%m%d-%H%M%S", &local);
-	SetEnvironmentVariableW(L"WLOG_APPENDER", L"FILE");
-	SetEnvironmentVariableW(L"WLOG_FILEAPPENDER_OUTPUT_FILE_PATH", LogDir().c_str());
-	SetEnvironmentVariableW(L"WLOG_FILEAPPENDER_OUTPUT_FILE_NAME",
-	                        (std::wstring(L"session-") + stamp + L".log").c_str());
-
-	std::wstring cmd = QuoteArg(exe);
-
-	// Keep .rdp settings this launcher does not model (RemoteApp, alternate shell, ...)
-	// by handing them to the client in a side file; explicit arguments still win.
-	if (!p.passthrough.empty())
-	{
-		const std::wstring sidePath = AppDataDir(FOLDERID_LocalAppData) + L"\\session-extra.rdp";
-		std::wstring text;
-		HANDLE h = CreateFileW(sidePath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
-		                       FILE_ATTRIBUTE_NORMAL, nullptr);
-		if (h != INVALID_HANDLE_VALUE)
-		{
-			for (const auto& l : p.passthrough)
-				text += l + L"\r\n";
-			const WCHAR bom = 0xFEFF;
-			DWORD written = 0;
-			WriteFile(h, &bom, sizeof(bom), &written, nullptr);
-			WriteFile(h, text.data(), (DWORD)(text.size() * sizeof(wchar_t)), &written, nullptr);
-			CloseHandle(h);
-			cmd += L" " + QuoteArg(sidePath);
-		}
-	}
-
-	for (const auto& a : BuildClientArgs(p, g.policy.forcedArgs))
-		cmd += L" " + QuoteArg(a);
-
-	STARTUPINFOW si{ sizeof(si) };
-	PROCESS_INFORMATION pi{};
-	std::vector<wchar_t> mutableCmd(cmd.begin(), cmd.end());
-	mutableCmd.push_back(L'\0');
-	if (!CreateProcessW(exe.c_str(), mutableCmd.data(), nullptr, nullptr, FALSE,
-	                    CREATE_UNICODE_ENVIRONMENT, nullptr, dir.c_str(), &si, &pi))
-	{
-		ErrorBox(owner, L"Unable to start the remote desktop client (error " +
-		                    std::to_wstring(GetLastError()) + L").");
-		return false;
-	}
-	CloseHandle(pi.hThread);
-	CloseHandle(pi.hProcess);
-	return true;
-}
-
 // ---------------------------------------------------------------------------
 // Look: banner, group icons
 
@@ -325,70 +217,111 @@ UINT DpiOf(HWND w)
 void CreateBannerResources()
 {
 	const UINT dpi = DpiOf(g.main);
-	if (g.bannerSmall)
-		DeleteObject(g.bannerSmall);
-	if (g.bannerLarge)
-		DeleteObject(g.bannerLarge);
+	for (HFONT* f : { &g.bannerSmall, &g.bannerLarge, &g.optionsFont, &g.optionsGlyph })
+		if (*f)
+		{
+			DeleteObject(*f);
+			*f = nullptr;
+		}
 	if (g.bannerIcon)
 		DestroyIcon(g.bannerIcon);
 
+	// mstsc: "Remote Desktop" in a light weight over a bold "Connection", both in dark blue.
 	LOGFONTW lf{};
 	lf.lfCharSet = DEFAULT_CHARSET;
 	lf.lfQuality = CLEARTYPE_QUALITY;
 	wcscpy_s(lf.lfFaceName, L"Segoe UI");
-	lf.lfHeight = -MulDiv(12, (int)dpi, 72);
+	lf.lfHeight = -MulDiv(17, (int)dpi, 72);
 	lf.lfWeight = FW_NORMAL;
 	g.bannerSmall = CreateFontIndirectW(&lf);
-	wcscpy_s(lf.lfFaceName, L"Segoe UI Semibold");
-	lf.lfHeight = -MulDiv(18, (int)dpi, 72);
+	lf.lfWeight = FW_BOLD;
 	g.bannerLarge = CreateFontIndirectW(&lf);
+	g.optionsFont = MakeFont(9, FW_NORMAL, dpi);
+	g.optionsGlyph = MakeIconFont(7, dpi);
 
 	const int size = MulDiv(48, (int)dpi, 96);
 	LoadIconWithScaleDown(g.inst, MAKEINTRESOURCEW(IDI_APP), size, size, &g.bannerIcon);
 }
 
-// White header like mstsc: logo, then "Dyber QuantaRDP" over "Remote Desktop Connection".
+// Header like mstsc: a pale blue gradient, the logo, "Remote Desktop" over a bold "Connection",
+// and a dark blue band along the bottom edge.
 void DrawBanner(const DRAWITEMSTRUCT* di)
 {
 	const UINT dpi = DpiOf(g.main);
 	const RECT rc = di->rcItem;
 	HDC dc = di->hDC;
-	FillRect(dc, &rc, (HBRUSH)GetStockObject(WHITE_BRUSH));
+	const int bandH = MulDiv(4, (int)dpi, 96);
 
-	const int pad = MulDiv(16, (int)dpi, 96);
+	TRIVERTEX v[2] = { { rc.left, rc.top, 0xFF00, 0xFF00, 0xFF00, 0xFF00 },
+		               { rc.right, rc.bottom - bandH, 0xD800, 0xE400, 0xF300, 0xFF00 } };
+	GRADIENT_RECT gr = { 0, 1 };
+	GradientFill(dc, v, 2, &gr, 1, GRADIENT_FILL_RECT_V);
+
+	TRIVERTEX band[2] = { { rc.left, rc.bottom - bandH, 0x1300, 0x3000, 0x7A00, 0xFF00 },
+		                  { rc.right, rc.bottom, 0x3A00, 0x7400, 0xD800, 0xFF00 } };
+	GradientFill(dc, band, 2, &gr, 1, GRADIENT_FILL_RECT_H);
+
+	const int pad = MulDiv(18, (int)dpi, 96);
 	const int iconSize = MulDiv(48, (int)dpi, 96);
-	const int bannerH = rc.bottom - rc.top;
+	const int bannerH = rc.bottom - rc.top - bandH;
 	if (g.bannerIcon)
-		DrawIconEx(dc, rc.left + pad, rc.top + (bannerH - iconSize) / 2, g.bannerIcon, iconSize, iconSize,
-		           0, nullptr, DI_NORMAL);
+		DrawIconEx(dc, rc.left + pad, rc.top + (bannerH - iconSize) / 2, g.bannerIcon, iconSize, iconSize, 0,
+		           nullptr, DI_NORMAL);
 
 	SetBkMode(dc, TRANSPARENT);
-	const int textX = rc.left + pad + iconSize + MulDiv(14, (int)dpi, 96);
-	TEXTMETRICW tmSmall{}, tmLarge{};
+	const int textX = rc.left + pad + iconSize + MulDiv(16, (int)dpi, 96);
+	TEXTMETRICW tm{};
 	HGDIOBJ old = SelectObject(dc, g.bannerSmall);
-	GetTextMetricsW(dc, &tmSmall);
-	SelectObject(dc, g.bannerLarge);
-	GetTextMetricsW(dc, &tmLarge);
-	const int textH = tmSmall.tmHeight + tmLarge.tmHeight - MulDiv(2, (int)dpi, 96);
-	int y = rc.top + (bannerH - textH) / 2;
+	GetTextMetricsW(dc, &tm);
+	const int lineH = tm.tmHeight - tm.tmInternalLeading / 2;
+	int y = rc.top + (bannerH - 2 * lineH) / 2 - MulDiv(1, (int)dpi, 96);
 
-	SelectObject(dc, g.bannerSmall);
-	SetTextColor(dc, RGB(0x44, 0x44, 0x44));
-	const wchar_t line1[] = L"Dyber QuantaRDP";
+	SetTextColor(dc, RGB(0x1B, 0x3A, 0x8C));
+	const wchar_t line1[] = L"Remote Desktop";
 	TextOutW(dc, textX, y, line1, (int)wcslen(line1));
-	y += tmSmall.tmHeight - MulDiv(2, (int)dpi, 96);
-
+	y += lineH;
 	SelectObject(dc, g.bannerLarge);
-	SetTextColor(dc, RGB(0x1A, 0x1A, 0x1A));
-	const wchar_t line2[] = L"Remote Desktop Connection";
+	const wchar_t line2[] = L"Connection";
 	TextOutW(dc, textX, y, line2, (int)wcslen(line2));
 	SelectObject(dc, old);
+}
 
-	// Hairline under the header.
-	RECT line = { rc.left, rc.bottom - 1, rc.right, rc.bottom };
-	HBRUSH br = CreateSolidBrush(RGB(0xD9, 0xD9, 0xD9));
-	FillRect(dc, &line, br);
-	DeleteObject(br);
+// "Show Options" like mstsc: a round blue button with a chevron, then the label, no frame.
+void DrawOptionsButton(const DRAWITEMSTRUCT* di)
+{
+	const UINT dpi = DpiOf(g.main);
+	HDC dc = di->hDC;
+	RECT rc = di->rcItem;
+	FillRect(dc, &rc, GetSysColorBrush(COLOR_BTNFACE));
+
+	const bool pressed = (di->itemState & ODS_SELECTED) != 0;
+	const int d = MulDiv(16, (int)dpi, 96);
+	const int cx = rc.left + MulDiv(4, (int)dpi, 96) + d / 2;
+	const int cy = (rc.top + rc.bottom) / 2;
+	FillCircle(dc, cx, cy, d / 2, pressed ? RGB(0x1B, 0x3A, 0x8C) : RGB(0x2F, 0x5F, 0xC4));
+	FillCircle(dc, cx, cy - d / 8, d / 3, pressed ? RGB(0x24, 0x4B, 0xA6) : RGB(0x4C, 0x7F, 0xE0));
+
+	const wchar_t glyph[2] = { g.expanded ? Glyph::ChevronUp : Glyph::ChevronDown, 0 };
+	RECT gr = { cx - d / 2, cy - d / 2, cx + d / 2 + 1, cy + d / 2 + 1 };
+	Text(dc, g.optionsGlyph, RGB(0xFF, 0xFF, 0xFF), gr, glyph, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+
+	wchar_t label[64] = {};
+	GetWindowTextW(di->hwndItem, label, ARRAYSIZE(label));
+	RECT tr = rc;
+	tr.left = cx + d / 2 + MulDiv(6, (int)dpi, 96);
+	HGDIOBJ old = SelectObject(dc, g.optionsFont);
+	SetBkMode(dc, TRANSPARENT);
+	SetTextColor(dc, GetSysColor(COLOR_BTNTEXT));
+	RECT measure = tr;
+	DrawTextW(dc, label, -1, &measure, DT_SINGLELINE | DT_VCENTER | DT_CALCRECT);
+	DrawTextW(dc, label, -1, &tr, DT_SINGLELINE | DT_VCENTER | ((di->itemState & ODS_NOACCEL) ? DT_HIDEPREFIX : 0));
+	SelectObject(dc, old);
+	if ((di->itemState & ODS_FOCUS) && !(di->itemState & ODS_NOFOCUSRECT))
+	{
+		RECT fr = { tr.left - 2, cy - (measure.bottom - measure.top) / 2 - 1, tr.left + (measure.right - measure.left) + 2,
+			        cy + (measure.bottom - measure.top) / 2 + 1 };
+		DrawFocusRect(dc, &fr);
+	}
 }
 
 HICON StockIcon(SHSTOCKICONID id, int size)
@@ -829,10 +762,7 @@ void ApplyLayout()
 	ShowWindow(g.tabs, g.expanded ? SW_SHOW : SW_HIDE);
 	ShowPage(TabCtrl_GetCurSel(g.tabs));
 
-	// Arrow glyphs as code points so the source stays ASCII (no /utf-8 dependency).
-	std::wstring optionsText(1, g.expanded ? (wchar_t)0x25B2 : (wchar_t)0x25BC);
-	optionsText += g.expanded ? L"  Hide &Options" : L"  Show &Options";
-	SetDlgItemTextW(dlg, IDC_OPTIONS, optionsText.c_str());
+	SetDlgItemTextW(dlg, IDC_OPTIONS, g.expanded ? L"Hide &Options" : L"Show &Options");
 
 	// Move the button row, then size the window to fit.
 	RECT du = { 0, g.expanded ? kExpandedButtonsY : kCollapsedButtonsY, 0,
@@ -1053,6 +983,13 @@ INT_PTR CALLBACK MainProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 
 			LoadGroupIcons();
 			ProfileToUi(g.profile);
+			if (!g.editPath.empty())
+			{
+				const std::wstring name =
+				    g.profile.displayName.empty() ? g.profile.host : g.profile.displayName;
+				SetWindowTextW(dlg, (name + L" - Edit - Remote Desktop Connection").c_str());
+				SetDlgItemTextW(dlg, IDOK, L"Sa&ve");
+			}
 
 			g.expanded = LoadShowOptions();
 			TabCtrl_SetCurSel(g.tabs, 0);
@@ -1078,6 +1015,12 @@ INT_PTR CALLBACK MainProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 			if (di->CtlID == IDC_BANNER)
 			{
 				DrawBanner(di);
+				SetWindowLongPtrW(dlg, DWLP_MSGRESULT, TRUE);
+				return TRUE;
+			}
+			if (di->CtlID == IDC_OPTIONS)
+			{
+				DrawOptionsButton(di);
 				SetWindowLongPtrW(dlg, DWLP_MSGRESULT, TRUE);
 				return TRUE;
 			}
@@ -1139,14 +1082,28 @@ INT_PTR CALLBACK MainProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 						return TRUE;
 					}
 					std::wstring err;
+					if (!g.editPath.empty())
+					{
+						// Editing a saved PC: keep its home-window metadata, save, and close.
+						if (!SaveRdpFile(g.editPath, p, err))
+						{
+							ErrorBox(dlg, err);
+							return TRUE;
+						}
+						g.profile = p;
+						g.result = ClassicResult::Saved;
+						EndDialog(dlg, IDOK);
+						return TRUE;
+					}
 					SaveRdpFile(DefaultRdpPath(), p, err); // remember last settings, like mstsc
 					SaveMru(p.host);
-					if (LaunchClient(dlg, p))
-						EndDialog(dlg, IDOK);
+					g.profile = p;
+					g.result = ClassicResult::Connect;
+					EndDialog(dlg, IDOK);
 					return TRUE;
 				}
 				case IDCANCEL:
-					EndDialog(dlg, IDCANCEL);
+					EndDialog(dlg, IDCANCEL); // g.result stays Saved if Save was pressed
 					return TRUE;
 				case IDHELP:
 					ShellExecuteW(dlg, L"open", kHelpUrl, nullptr, nullptr, SW_SHOWNORMAL);
@@ -1170,10 +1127,13 @@ INT_PTR CALLBACK MainProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 				}
 				case IDC_SAVE:
 				{
-					// Save to the default connection file (Default.rdp), as mstsc does.
+					// Save to the file being edited, else to Default.rdp as mstsc does.
 					std::wstring err;
-					if (!SaveRdpFile(DefaultRdpPath(), UiToProfile(), err))
+					const std::wstring path = g.editPath.empty() ? DefaultRdpPath() : g.editPath;
+					if (!SaveRdpFile(path, UiToProfile(), err))
 						ErrorBox(dlg, err);
+					else if (!g.editPath.empty())
+						g.result = ClassicResult::Saved;
 					return TRUE;
 				}
 				case IDC_SAVEAS:
@@ -1193,12 +1153,15 @@ INT_PTR CALLBACK MainProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 			break;
 
 		case WM_DESTROY:
-			if (g.bannerSmall)
-				DeleteObject(g.bannerSmall);
-			if (g.bannerLarge)
-				DeleteObject(g.bannerLarge);
+			for (HFONT* f : { &g.bannerSmall, &g.bannerLarge, &g.optionsFont, &g.optionsGlyph })
+				if (*f)
+				{
+					DeleteObject(*f);
+					*f = nullptr;
+				}
 			if (g.bannerIcon)
 				DestroyIcon(g.bannerIcon);
+			g.bannerIcon = nullptr;
 			for (HICON i : g.groupIcons)
 				DestroyIcon(i);
 			g.groupIcons.clear();
@@ -1208,27 +1171,59 @@ INT_PTR CALLBACK MainProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 }
 } // namespace
 
+ClassicResult RunClassicDialog(HWND owner, const Profile& initial, const std::wstring& editPath, Profile& result)
+{
+	g.profile = initial;
+	g.editPath = editPath;
+	g.result = ClassicResult::Cancel;
+	g.expanded = false;
+	DialogBoxParamW(g.inst, MAKEINTRESOURCEW(IDD_MAIN), owner, MainProc, 0);
+	g.main = nullptr;
+	result = g.profile;
+	return g.result;
+}
+
+const Policy& AppPolicy()
+{
+	return g.policy;
+}
+
+Profile DefaultProfile()
+{
+	Profile p = g.policy.defaults;
+	std::wstring err;
+	if (PathFileExistsW(DefaultRdpPath().c_str()) && LoadRdpFile(DefaultRdpPath(), p, err))
+		g.policy.enforce(p);
+	else
+		p = g.policy.defaults;
+	return p;
+}
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
 {
 	g.inst = inst;
 	CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 	INITCOMMONCONTROLSEX icc{ sizeof(icc), ICC_TAB_CLASSES | ICC_STANDARD_CLASSES | ICC_BAR_CLASSES };
 	InitCommonControlsEx(&icc);
+	InitGraphics();
 
 	g.policy = LoadPolicy();
-	g.profile = g.policy.defaults;
 
-	// Parse command line: [/edit] [file.rdp]
+	// Command line: [/edit | /classic | /tools [host] [/check] | /bwserver] [file.rdp]
 	int argc = 0;
 	LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
 	std::wstring rdpFile;
-	bool edit = false, tools = false, bwServer = false;
+	bool edit = false, classic = false, tools = false, bwServer = false, check = false;
 	for (int i = 1; argv && i < argc; i++)
 	{
 		if (_wcsicmp(argv[i], L"/edit") == 0)
 			edit = true;
+		else if (_wcsicmp(argv[i], L"/classic") == 0)
+			classic = true;
 		else if (_wcsicmp(argv[i], L"/tools") == 0)
 			tools = true;
+		else if (_wcsicmp(argv[i], L"/check") == 0)
+			check = true;
 		else if (_wcsicmp(argv[i], L"/bwserver") == 0)
 			tools = bwServer = true;
 		else
@@ -1237,6 +1232,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
 	if (argv)
 		LocalFree(argv);
 
+	int rc = 0;
 	if (tools)
 	{
 		ToolsSettings ts;
@@ -1246,36 +1242,50 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int)
 		ts.speedStreams = g.policy.speedStreams;
 		ts.bandwidthPort = g.policy.bandwidthPort;
 		ts.startBandwidthServer = bwServer;
-		const int rc = RunToolsWindow(inst, ts);
-		CoUninitialize();
-		return rc;
+		ts.runRdpCheck = check && !rdpFile.empty();
+		rc = RunToolsWindow(inst, ts);
 	}
-
-	std::wstring err;
-	if (!rdpFile.empty())
+	else if (!rdpFile.empty())
 	{
+		std::wstring err;
 		Profile p = g.policy.defaults;
 		if (!LoadRdpFile(rdpFile, p, err))
 		{
 			ErrorBox(nullptr, err);
-			return 1;
+			rc = 1;
 		}
-		g.policy.enforce(p);
-		g.profile = p;
-		if (!edit && !p.host.empty())
-			return LaunchClient(nullptr, p) ? 0 : 1;
-	}
-	else if (PathFileExistsW(DefaultRdpPath().c_str()))
-	{
-		Profile p = g.policy.defaults;
-		if (LoadRdpFile(DefaultRdpPath(), p, err))
+		else
 		{
 			g.policy.enforce(p);
-			g.profile = p;
+			Profile out;
+			if (edit || p.host.empty())
+			{
+				// Edit the file in place; Connect from there starts a session.
+				const ClassicResult r = RunClassicDialog(nullptr, p, edit ? rdpFile : std::wstring(), out);
+				if (r == ClassicResult::Connect)
+					p = out;
+				else
+					p.host.clear();
+			}
+			LaunchedSession s;
+			if (!p.host.empty() && LaunchSession(nullptr, p, g.policy.forcedArgs, s))
+				WaitAndExplain(s, p, g.policy.forcedArgs);
 		}
 	}
+	else if (classic)
+	{
+		Profile out;
+		if (RunClassicDialog(nullptr, DefaultProfile(), std::wstring(), out) == ClassicResult::Connect)
+		{
+			LaunchedSession s;
+			if (LaunchSession(nullptr, out, g.policy.forcedArgs, s))
+				WaitAndExplain(s, out, g.policy.forcedArgs);
+		}
+	}
+	else
+		rc = RunHome(inst);
 
-	DialogBoxParamW(inst, MAKEINTRESOURCEW(IDD_MAIN), nullptr, MainProc, 0);
+	ShutdownGraphics();
 	CoUninitialize();
-	return 0;
+	return rc;
 }

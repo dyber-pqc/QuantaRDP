@@ -3,6 +3,7 @@
 #pragma once
 
 #define IDI_APP 1
+#define IDR_LOGO_PNG 2
 
 #define IDD_MAIN 100
 #define IDD_GENERAL 101

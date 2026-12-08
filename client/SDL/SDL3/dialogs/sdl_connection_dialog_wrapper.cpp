@@ -155,6 +155,16 @@ void SdlConnectionDialogWrapper::showError(const char* fmt, ...)
 
 void SdlConnectionDialogWrapper::showError(const std::string& error)
 {
+#if defined(QUANTARDP_NATIVE_DIALOGS)
+	// Started by the QuantaRDP launcher, which explains the failure in a Remote Desktop
+	// Connection style dialog when the session exits; don't show a second, SDL-drawn one.
+	if (SDL_getenv("QUANTARDP_LAUNCHER"))
+	{
+		WLog_Print(_log, WLOG_ERROR, "%s", error.c_str());
+		show(false);
+		return;
+	}
+#endif
 	show(MSG_ERROR, error);
 }
 

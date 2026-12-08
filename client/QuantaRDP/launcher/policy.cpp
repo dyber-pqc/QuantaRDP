@@ -119,6 +119,8 @@ Policy LoadPolicy()
 	pol.lockPqc = IniBool(f, L_, L"PQCMode", IniBool(f, L_, L"PqcPolicy", false));
 	pol.lockExtraArgs = IniBool(f, L_, L"ExtraArgs", false);
 	pol.forcedArgs = IniString(f, L_, L"ForcedArgs", L"");
+	// Windows Credential Manager ("Remember me" in the sign-in prompt), on unless disabled.
+	pol.allowSavedCredentials = !IniBool(f, L_, L"SavedCredentials", false);
 
 	const wchar_t* T = L"Tools";
 	pol.speedDownUrl = IniString(f, T, L"SpeedDownloadUrl", pol.speedDownUrl);

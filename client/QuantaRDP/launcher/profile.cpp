@@ -37,7 +37,8 @@ const wchar_t* const kModeledKeys[] = {
 	L"quantardp extra args", L"session bpp",      L"keyboardhook",        L"connection type",
 	L"networkautodetect",  L"disable wallpaper",  L"allow font smoothing", L"allow desktop composition",
 	L"disable full window drag", L"disable menu anims", L"disable themes", L"bitmapcachepersistenable",
-	L"autoreconnection enabled", L"authentication level",
+	L"autoreconnection enabled", L"authentication level", L"quantardp display name",
+	L"quantardp last log", L"quantardp last connected",
 	L"password 51" /* never kept: passwords are not stored */
 };
 
@@ -202,6 +203,12 @@ bool LoadRdpFile(const std::wstring& path, Profile& p, std::wstring& error)
 		}
 		else if (key == L"quantardp extra args")
 			p.extraArgs = val;
+		else if (key == L"quantardp display name")
+			p.displayName = val;
+		else if (key == L"quantardp last log")
+			p.lastLog = val;
+		else if (key == L"quantardp last connected")
+			p.lastConnected = val;
 		else if (key == L"session bpp")
 		{
 			const int b = ToInt(val, 32);
@@ -282,6 +289,12 @@ bool SaveRdpFile(const std::wstring& path, const Profile& p, std::wstring& error
 	o << L"quantardp pqc mode:s:" << PqcPolicyName(p.pqc) << L"\r\n";
 	if (!p.extraArgs.empty())
 		o << L"quantardp extra args:s:" << p.extraArgs << L"\r\n";
+	if (!p.displayName.empty())
+		o << L"quantardp display name:s:" << p.displayName << L"\r\n";
+	if (!p.lastLog.empty())
+		o << L"quantardp last log:s:" << p.lastLog << L"\r\n";
+	if (!p.lastConnected.empty())
+		o << L"quantardp last connected:s:" << p.lastConnected << L"\r\n";
 	for (const auto& l : p.passthrough)
 		o << l << L"\r\n";
 

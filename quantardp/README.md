@@ -1,7 +1,8 @@
 # QuantaRDP: maintainer guide
 
 QuantaRDP by [Dyber, Inc.](https://dyber.org) is a maintained Windows Remote Desktop client built from
-[FreeRDP](https://github.com/FreeRDP/FreeRDP). It adds an mstsc-style connection window, admin presets,
+[FreeRDP](https://github.com/FreeRDP/FreeRDP). It adds a Windows App-style home window with saved PCs, an
+mstsc-style connection window, native Windows sign-in and certificate prompts, admin presets,
 built-in network tools, an MSI installer and post-quantum TLS key exchange (FIPS 203 ML-KEM hybrid).
 The product overview is in [`.github/README.md`](../.github/README.md). This page is for people who
 build, ship and maintain it.
@@ -13,17 +14,25 @@ All QuantaRDP changes live in new directories, so upstream releases merge cleanl
 | Path | Purpose |
 |---|---|
 | `quantardp/` | Build manifest (`vcpkg.json`), CMake preset (`preload.cmake`), `build.ps1`, signing hook, OpenSSL PQC policies |
-| `client/QuantaRDP/` | `QuantaRDP.exe` launcher and network tools (Win32), default `quantardp.ini`, MSI config (`CMakeCPack.cmake`, `installer/`) |
+| `client/QuantaRDP/` | `QuantaRDP.exe` launcher: home window, Quick Connect, network tools (Win32), default `quantardp.ini`, MSI config (`CMakeCPack.cmake`, `installer/`) |
+| `client/QuantaRDP/session/` | Native Windows dialogs for the session client: the Windows Security sign-in prompt and task dialogs for certificates and messages |
 | `.github/workflows/quantardp-*.yml` | Windows build/package CI and the weekly upstream sync |
 | `.github/README.md`, `.github/SECURITY.md`, `NOTICE` | Repository front page, security policy, attribution |
-| `libfreerdp/crypto/tls.c` | The only upstream change: it logs the negotiated TLS protocol, cipher and key-exchange group |
+
+A few upstream files carry small, guarded changes:
+
+| Path | Change |
+|---|---|
+| `libfreerdp/crypto/tls.c` | Logs the negotiated TLS protocol, cipher and key-exchange group |
+| `client/SDL/SDL3/dialogs/sdl_dialogs.cpp` | Under `QUANTARDP_NATIVE_DIALOGS`, hands sign-in, certificate and message prompts to `client/QuantaRDP/session/` |
+| `client/SDL/SDL3/dialogs/sdl_connection_dialog_wrapper.cpp` | Under `QUANTARDP_NATIVE_DIALOGS`, skips the SDL error box when the launcher (`QUANTARDP_LAUNCHER=1`) explains the failure itself |
 
 The FreeRDP build system picks up `client/QuantaRDP` by itself. Its `ModuleOptions.cmake` declares
 vendor `Dyber`, which matches `VENDOR` in `quantardp/preload.cmake`. No upstream CMake files are edited.
 
 The installed layout in `C:\Program Files\QuantaRDP\bin` is:
 
-- `QuantaRDP.exe`: the connection window and network tools. It has a Start Menu shortcut and is listed under "Open with" for `.rdp` files.
+- `QuantaRDP.exe`: the home window (saved PCs), Quick Connect (`/classic`) and network tools (`/tools`). It has a Start Menu shortcut and is listed under "Open with" for `.rdp` files. After a session it explains failures in mstsc wording, with a one-click retry in PQC Preferred when Required can't be met.
 - `QuantaRDP-session.exe`: the FreeRDP SDL3 client, started by the launcher. It runs the RDP session.
 - `openssl\pqc-{preferred,required,off}.cnf`: the TLS key-exchange policies.
 - `quantardp.ini`: the default managed settings.
@@ -74,11 +83,15 @@ The comments in `client/QuantaRDP/quantardp.ini` explain each setting.
 
 Per-user data is kept in these places:
 
-- Last-used settings: `%APPDATA%\Dyber\QuantaRDP\Default.rdp`.
-- Recent hosts: `HKCU\Software\Dyber\QuantaRDP\MRU`.
+- Saved PCs: one `.rdp` file each in `%APPDATA%\Dyber\QuantaRDP\Connections`. QuantaRDP keeps the display
+  name and the last session's log path in `quantardp ...` keys that mstsc ignores.
+- Last-used Quick Connect settings: `%APPDATA%\Dyber\QuantaRDP\Default.rdp`.
+- Recent hosts, theme and the PQC Mode for new PCs: `HKCU\Software\Dyber\QuantaRDP` (`MRU`, `Theme`, `DefaultPqc`).
 - Session logs: `%LOCALAPPDATA%\Dyber\QuantaRDP\logs`.
 
-The launcher never writes passwords to disk. The client asks for them when it connects.
+Passwords are never written to `.rdp` files. When the user ticks **Remember me** in the sign-in prompt, the
+password goes to Windows Credential Manager as a generic credential named `QuantaRDP/TERMSRV/<host>`.
+Saved credentials that fail are removed, and `[Lock] SavedCredentials=1` turns the option off.
 
 ## Post-quantum TLS
 
@@ -111,7 +124,8 @@ Keep these limits in mind:
 
 You can open the network tools in three ways:
 
-- **Tools...** in the connection window.
+- **Network tools** in the home window, or **Check PQC support** on a PC's card menu.
+- **Network Tools...** on the Advanced tab of the connection window.
 - The *QuantaRDP Network Tools* Start Menu shortcut.
 - `QuantaRDP.exe /tools [host]` from a command line.
 

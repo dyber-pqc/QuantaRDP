@@ -30,6 +30,7 @@ target_sources(sdl3-freerdp PRIVATE "${SESSION_ICON_RC}")
 # generated source with our PNG under the same resource name. SDL_image detects the format
 # from the data, so the dialogs load the PNG. Upstream files stay untouched.
 set(DYBER_LOGO_PNG "${CMAKE_CURRENT_SOURCE_DIR}/res/dyber-logo-256.png")
+file(TO_CMAKE_PATH "${DYBER_LOGO_PNG}" DYBER_LOGO_RC)
 if(SDL_USE_COMPILED_RESOURCES AND WITH_SDL_IMAGE_DIALOGS AND EXISTS "${DYBER_LOGO_PNG}")
   include(ConvertFileToHexArray)
   set(FILENAME "FreeRDP_Icon.svg")
@@ -50,6 +51,24 @@ if(SDL_USE_COMPILED_RESOURCES AND WITH_SDL_IMAGE_DIALOGS AND EXISTS "${DYBER_LOG
   unset(FILEDATA)
 endif()
 
+# Native Windows dialogs in the session: the Windows Security sign-in prompt (with "Remember
+# me" in Credential Manager) and task dialogs for certificates and messages, instead of the
+# SDL-drawn ones. Hooked into client/SDL/SDL3/dialogs/sdl_dialogs.cpp under
+# QUANTARDP_NATIVE_DIALOGS. Task dialogs need common controls v6 in the manifest.
+# The hooks live in the sdl3-dialogs library, so the define and sources go on that target.
+if(NOT TARGET sdl3-dialogs)
+  message(FATAL_ERROR "QuantaRDP needs the SDL3 client's sdl3-dialogs library")
+endif()
+target_sources(sdl3-dialogs PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/session/native_dialogs.cpp
+                                    ${CMAKE_CURRENT_SOURCE_DIR}/session/native_dialogs.h)
+target_compile_definitions(sdl3-dialogs PRIVATE QUANTARDP_NATIVE_DIALOGS)
+target_include_directories(sdl3-dialogs PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/session)
+target_link_libraries(sdl3-dialogs PRIVATE credui comctl32)
+target_link_options(
+  sdl3-freerdp PRIVATE
+  "/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'"
+)
+
 set(SRCS
     launcher/main.cpp
     launcher/profile.cpp
@@ -63,6 +82,17 @@ set(SRCS
     launcher/wincert.cpp
     launcher/toolswnd.cpp
     launcher/toolswnd.hpp
+    launcher/theme.cpp
+    launcher/theme.hpp
+    launcher/session.cpp
+    launcher/session.hpp
+    launcher/store.cpp
+    launcher/store.hpp
+    launcher/home.cpp
+    launcher/home.hpp
+    launcher/pcdialog.cpp
+    launcher/pcdialog.hpp
+    launcher/classic.hpp
     launcher/resource.h
     launcher/launcher.rc
 )
@@ -84,7 +114,7 @@ target_compile_definitions(
 set_source_files_properties(
   launcher/launcher.rc
   PROPERTIES COMPILE_DEFINITIONS
-             "DYBER_ICON_PATH=\"${DYBER_ICON_RC}\";DYBER_VER_MAJOR=${FREERDP_VERSION_MAJOR};DYBER_VER_MINOR=${FREERDP_VERSION_MINOR};DYBER_VER_PATCH=${FREERDP_VERSION_REVISION};DYBER_VER_STR=\"${FREERDP_VERSION_FULL}\""
+             "DYBER_ICON_PATH=\"${DYBER_ICON_RC}\";DYBER_LOGO_PATH=\"${DYBER_LOGO_RC}\";DYBER_VER_MAJOR=${FREERDP_VERSION_MAJOR};DYBER_VER_MINOR=${FREERDP_VERSION_MINOR};DYBER_VER_PATCH=${FREERDP_VERSION_REVISION};DYBER_VER_STR=\"${FREERDP_VERSION_FULL}\""
 )
 # Network tools: the RDP/TLS probe uses the same OpenSSL (>= 3.5, ML-KEM) as the client.
 find_package(OpenSSL 3.5 REQUIRED)
@@ -107,6 +137,10 @@ target_link_libraries(
           crypt32
           winhttp
           winmm
+          gdiplus
+          dwmapi
+          msimg32
+          credui
 )
 target_link_options(${MODULE_NAME} PRIVATE /MANIFEST:NO) # manifest embedded via launcher.rc
 set_target_properties(${MODULE_NAME} PROPERTIES OUTPUT_NAME "QuantaRDP")

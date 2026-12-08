@@ -7,13 +7,14 @@
 LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 
 IDI_APP ICON DYBER_ICON_PATH
+IDR_LOGO_PNG RCDATA DYBER_LOGO_PATH
 CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "launcher.manifest"
 
 // Main window, laid out like Remote Desktop Connection (mstsc). The resource has the
 // expanded size; main.cpp hides the tabs and shrinks it for the collapsed view.
 IDD_MAIN DIALOGEX 0, 0, 270, 312
 STYLE DS_SHELLFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
-CAPTION "QuantaRDP Remote Desktop Connection"
+CAPTION "Remote Desktop Connection - QuantaRDP"
 FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL         "", IDC_BANNER, "Static", SS_OWNERDRAW, 0, 0, 270, 44
@@ -26,7 +27,7 @@ BEGIN
     // expanded view
     CONTROL         "", IDC_TABS, WC_TABCONTROLW, WS_TABSTOP | WS_CLIPSIBLINGS, 7, 50, 256, 232
     // bottom row (main.cpp moves it for the collapsed view)
-    PUSHBUTTON      "Show &Options", IDC_OPTIONS, 7, 290, 72, 14
+    CONTROL         "Show &Options", IDC_OPTIONS, "Button", BS_OWNERDRAW | WS_TABSTOP, 7, 290, 80, 14
     DEFPUSHBUTTON   "Co&nnect", IDOK, 157, 290, 50, 14
     PUSHBUTTON      "&Help", IDHELP, 213, 290, 50, 14
 END

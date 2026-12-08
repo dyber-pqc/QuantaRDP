@@ -332,6 +332,8 @@ INT_PTR CALLBACK ToolsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 			SetFocus(GetDlgItem(dlg, IDC_T_HOST));
 			if (t.settings.startBandwidthServer)
 				PostMessageW(dlg, WM_COMMAND, MAKEWPARAM(IDC_T_BWSERVER, BN_CLICKED), 0);
+			else if (t.settings.runRdpCheck)
+				PostMessageW(dlg, WM_COMMAND, MAKEWPARAM(IDC_T_RDP, BN_CLICKED), 0);
 			return FALSE;
 		}
 
