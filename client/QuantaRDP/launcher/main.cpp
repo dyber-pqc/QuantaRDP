@@ -40,7 +40,7 @@ namespace
 constexpr UINT WM_APP_SETHOST = WM_APP + 1; // wParam: item index, lParam: combo HWND
 constexpr UINT WM_APP_RELAYOUT = WM_APP + 2;
 constexpr int kMaxMru = 10;
-constexpr int kPages = 5;
+constexpr int kPages = 6;
 const wchar_t* const kRegKey = L"Software\\" DYBER_VENDOR L"\\" DYBER_PRODUCT;
 const wchar_t* const kHelpUrl = L"https://github.com/dyber-pqc/QuantaRDP#readme";
 
@@ -68,6 +68,7 @@ enum Page
 	PageDisplay,
 	PageResources,
 	PageExperience,
+	PageSignIn,
 	PageAdvanced
 };
 
@@ -357,6 +358,8 @@ void LoadGroupIcons()
 		{ PageResources, IDC_ICO_KEYBOARD, SIID_SETTINGS },
 		{ PageResources, IDC_ICO_DEVICES, SIID_PRINTER },
 		{ PageExperience, IDC_ICO_PERF, SIID_NETWORKCONNECT },
+		{ PageSignIn, IDC_ICO_WEBACCOUNT, SIID_USERS },
+		{ PageSignIn, IDC_ICO_ADMIN, SIID_SHIELD },
 		{ PageAdvanced, IDC_ICO_AUTH, SIID_LOCK },
 		{ PageAdvanced, IDC_ICO_GW, SIID_WORLD },
 		{ PageAdvanced, IDC_ICO_PQC, SIID_KEY },
@@ -602,6 +605,12 @@ void ProfileToUi(const Profile& p)
 	ComboSetSel(adv, IDC_PQC, (int)p.pqc);
 	SetDlgItemTextW(adv, IDC_EXTRA, p.extraArgs.c_str());
 
+	HWND sign = g.pages[PageSignIn];
+	Check(sign, IDC_WEBACCOUNT, UsesWebAccount(p));
+	Check(sign, IDC_ADMIN_SESSION, p.adminSession);
+	Check(sign, IDC_RESTRICTED_ADMIN, p.restrictedAdmin);
+	Check(sign, IDC_RUN_AS_ADMIN, p.runAsAdmin);
+
 	UpdatePqcInfo();
 	UpdateEnables();
 	SyncToCollapsed();
@@ -658,6 +667,12 @@ Profile UiToProfile()
 		p.gatewayMode = GatewayMode::None;
 	p.pqc = (PqcPolicy)std::max(0, ComboSel(adv, IDC_PQC));
 	p.extraArgs = GetText(adv, IDC_EXTRA);
+
+	HWND sign = g.pages[PageSignIn];
+	p.webAccount = Checked(sign, IDC_WEBACCOUNT);
+	p.adminSession = Checked(sign, IDC_ADMIN_SESSION);
+	p.restrictedAdmin = Checked(sign, IDC_RESTRICTED_ADMIN);
+	p.runAsAdmin = Checked(sign, IDC_RUN_AS_ADMIN);
 
 	g.policy.enforce(p);
 	return p;
@@ -936,8 +951,8 @@ INT_PTR CALLBACK MainProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 
 			g.tabs = GetDlgItem(dlg, IDC_TABS);
 			const wchar_t* names[kPages] = { L"General", L"Display", L"Local Resources", L"Experience",
-				                             L"Advanced" };
-			const int ids[kPages] = { IDD_GENERAL, IDD_DISPLAY, IDD_RESOURCES, IDD_EXPERIENCE, IDD_ADVANCED };
+				                             L"Sign-in",     L"Advanced" };
+			const int ids[kPages] = { IDD_GENERAL, IDD_DISPLAY, IDD_RESOURCES, IDD_EXPERIENCE, IDD_SIGNIN, IDD_ADVANCED };
 			for (int i = 0; i < kPages; i++)
 			{
 				TCITEMW ti{ TCIF_TEXT };

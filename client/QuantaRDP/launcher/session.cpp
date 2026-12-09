@@ -3,6 +3,7 @@
 #include "session.hpp"
 
 #include <commctrl.h>
+#include <shellapi.h>
 #include <shlwapi.h>
 
 #include <algorithm>
@@ -304,6 +305,7 @@ void StartSelf(const std::wstring& args)
 	std::vector<wchar_t> buf(cmd.begin(), cmd.end());
 	buf.push_back(L'\0');
 	STARTUPINFOW si{ sizeof(si) };
+	si.dwFlags = STARTF_FORCEOFFFEEDBACK; // no "app starting" spinner on the mouse pointer
 	PROCESS_INFORMATION pi{};
 	if (CreateProcessW(self, buf.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi))
 	{
@@ -380,7 +382,45 @@ bool LaunchSession(HWND owner, const Profile& p, const std::wstring& forcedArgs,
 	for (const auto& a : BuildClientArgs(p, forcedArgs))
 		cmd += L" " + QuoteArg(a);
 
+	if (p.runAsAdmin)
+	{
+		// An elevated process gets a fresh environment, not ours: hand it the variables set above
+		// as /quantardp-setenv:NAME=VALUE, which the client applies before anything else.
+		std::wstring params;
+		for (const wchar_t* name : { L"OPENSSL_CONF", L"QUANTARDP_SAVED_CREDENTIALS", L"QUANTARDP_PQC_MODE",
+		                             L"QUANTARDP_CRED_TARGET", L"QUANTARDP_LAUNCHER", L"WLOG_APPENDER",
+		                             L"WLOG_FILEAPPENDER_OUTPUT_FILE_PATH", L"WLOG_FILEAPPENDER_OUTPUT_FILE_NAME" })
+		{
+			wchar_t value[2048] = {};
+			const DWORD n = GetEnvironmentVariableW(name, value, ARRAYSIZE(value));
+			if (n > 0 && n < ARRAYSIZE(value))
+				params += QuoteArg(std::wstring(L"/quantardp-setenv:") + name + L"=" + value) + L" ";
+		}
+		params += cmd.substr(QuoteArg(exe).size() + 1); // everything after the program name
+
+		SHELLEXECUTEINFOW sei{ sizeof(sei) };
+		sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI;
+		sei.hwnd = owner;
+		sei.lpVerb = L"runas";
+		sei.lpFile = exe.c_str();
+		sei.lpParameters = params.c_str();
+		sei.lpDirectory = dir.c_str();
+		sei.nShow = SW_SHOWNORMAL;
+		if (!ShellExecuteExW(&sei) || !sei.hProcess)
+		{
+			const DWORD err = GetLastError();
+			if (err == ERROR_CANCELLED)
+				return false; // the user said No to the UAC prompt
+			return error(L"Unable to start the remote desktop client as administrator (error " + std::to_wstring(err) +
+			             L").");
+		}
+		out.process = sei.hProcess;
+		return true;
+	}
+
+	// No "app starting" spinner on the mouse pointer: the Connecting window shows the progress.
 	STARTUPINFOW si{ sizeof(si) };
+	si.dwFlags = STARTF_FORCEOFFFEEDBACK;
 	PROCESS_INFORMATION pi{};
 	std::vector<wchar_t> mutableCmd(cmd.begin(), cmd.end());
 	mutableCmd.push_back(L'\0');

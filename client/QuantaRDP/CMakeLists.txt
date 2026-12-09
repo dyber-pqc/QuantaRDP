@@ -64,6 +64,25 @@ target_sources(sdl3-dialogs PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/session/native_d
 target_compile_definitions(sdl3-dialogs PRIVATE QUANTARDP_NATIVE_DIALOGS)
 target_include_directories(sdl3-dialogs PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/session)
 target_link_libraries(sdl3-dialogs PRIVATE credui comctl32)
+
+# Connection bar of full-screen sessions (pin, minimize, leave full screen, disconnect), drawn
+# with the launcher's Fluent theme helpers. Hooked into client/SDL/SDL3/sdl_context.cpp under
+# QUANTARDP_CONNECTION_BAR.
+add_library(quantardp-sessionui STATIC session/connection_bar.cpp session/connection_bar.h launcher/theme.cpp
+                                       launcher/theme.hpp
+)
+target_compile_features(quantardp-sessionui PRIVATE cxx_std_17)
+target_include_directories(quantardp-sessionui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/session
+                           PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/launcher
+)
+target_compile_definitions(
+  quantardp-sessionui PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX DYBER_VENDOR=L"${VENDOR}"
+                              DYBER_PRODUCT=L"${PRODUCT}"
+)
+target_link_libraries(quantardp-sessionui PRIVATE comctl32 uxtheme shlwapi gdiplus dwmapi user32 gdi32 advapi32)
+set_property(TARGET quantardp-sessionui PROPERTY FOLDER "Client/Dyber")
+target_link_libraries(sdl3-freerdp PRIVATE quantardp-sessionui)
+target_compile_definitions(sdl3-freerdp PRIVATE QUANTARDP_CONNECTION_BAR)
 target_link_options(
   sdl3-freerdp PRIVATE
   "/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'"

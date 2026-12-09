@@ -49,4 +49,10 @@ set_property(TARGET ${PROJECT_NAME} PROPERTY FOLDER "Client/Common")
 
 target_link_libraries(${PROJECT_NAME} PRIVATE winpr webview::core)
 
-installwithrpath(TARGETS ${PROJECT_NAME} DESTINATION ${CMAKE_INSTALL_LIBEXECDIR} COMPONENT client)
+# On Windows the client looks for the helper next to its own executable.
+if(WIN32)
+  set(AAD_HELPER_INSTALL_DIR ${CMAKE_INSTALL_BINDIR})
+else()
+  set(AAD_HELPER_INSTALL_DIR ${CMAKE_INSTALL_LIBEXECDIR})
+endif()
+installwithrpath(TARGETS ${PROJECT_NAME} DESTINATION ${AAD_HELPER_INSTALL_DIR} COMPONENT client)

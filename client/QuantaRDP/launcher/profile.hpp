@@ -105,6 +105,12 @@ struct Profile
 	PqcPolicy pqc = PqcPolicy::Prefer;
 	std::wstring extraArgs;
 
+	// Sign-in and administration
+	bool webAccount = false;      // "Use a web account to sign in": Microsoft Entra ID (enablerdsaadauth)
+	bool adminSession = false;    // the console / administrative session (mstsc /admin)
+	bool restrictedAdmin = false; // Restricted Admin mode: the password is not sent to the PC
+	bool runAsAdmin = false;      // start the session client elevated
+
 	// Saved-PC metadata (QuantaRDP keys; mstsc ignores them)
 	std::wstring displayName;   // friendly name shown in the home window
 	std::wstring lastLog;       // session log of the last connection
@@ -116,6 +122,9 @@ struct Profile
 
 bool LoadRdpFile(const std::wstring& path, Profile& p, std::wstring& error);
 bool SaveRdpFile(const std::wstring& path, const Profile& p, std::wstring& error);
+
+/* Entra ID web sign-in for this profile: asked for, or an "AzureAD\" user name. */
+bool UsesWebAccount(const Profile& p);
 
 /* Build the FreeRDP SDL client argument list (without argv[0]). */
 std::vector<std::wstring> BuildClientArgs(const Profile& p, const std::wstring& forcedArgs);

@@ -68,6 +68,8 @@ void FillRoundStroke(HDC dc, const RECT& rc, int radius, COLORREF fill, COLORREF
 void FillTopRound(HDC dc, const RECT& rc, int radius, COLORREF top, COLORREF bottom); // gradient, top corners round
 void FillCircle(HDC dc, int cx, int cy, int r, COLORREF fill);
 void DrawPng(HDC dc, const RECT& rc, const void* data, size_t size); // draws a PNG resource scaled into rc
+/* "Working" pointer: the arrow with a PNG badge (the Dyber shield) where Windows draws its spinner. */
+HCURSOR MakeBadgeCursor(const void* png, size_t size, UINT dpi);
 
 /* Text helpers (GDI, transparent background). */
 void Text(HDC dc, HFONT font, COLORREF color, const RECT& rc, const std::wstring& s, UINT format);
@@ -127,4 +129,10 @@ constexpr wchar_t Speed = 0xEC4A;
 constexpr wchar_t Chart = 0xE9D2;
 constexpr wchar_t Diagnostic = 0xE9D9;
 constexpr wchar_t Console = 0xE756; // command prompt
+constexpr wchar_t Keyboard = 0xE765;
+constexpr wchar_t Pin = 0xE718;
+constexpr wchar_t Pinned = 0xE840;
+constexpr wchar_t Minimize = 0xE921;     // ChromeMinimize
+constexpr wchar_t BackToWindow = 0xE73F; // leave full screen
+constexpr wchar_t Close = 0xE8BB;        // ChromeClose
 } // namespace Glyph

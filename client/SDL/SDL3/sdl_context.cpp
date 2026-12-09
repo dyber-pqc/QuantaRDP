@@ -39,6 +39,10 @@
 #include "dialogs/sdl_dialogs.hpp"
 #include "sdl_render_service.hpp"
 
+#if defined(QUANTARDP_CONNECTION_BAR)
+#include "connection_bar.h" /* QuantaRDP: connection bar of full-screen sessions */
+#endif
+
 #include <freerdp/client/aad_helper.h>
 #include <freerdp/client/geometry.h>
 #include <freerdp/gdi/gdi.h>
@@ -178,6 +182,9 @@ int SdlContext::join()
 void SdlContext::cleanup()
 {
 	std::unique_lock lock(_critical);
+#if defined(QUANTARDP_CONNECTION_BAR)
+	quantardp_bar_destroy(); /* owned by a session window */
+#endif
 	_windows.clear();
 	_dialog.destroy();
 	_primary.reset();
@@ -484,6 +491,17 @@ bool SdlContext::createWindows()
 	const auto& title = windowTitle();
 
 	ScopeGuard guard1([&]() { _windowsCreatedEvent.set(); });
+
+#if defined(QUANTARDP_CONNECTION_BAR)
+	{
+		QuantaBarCallbacks cb;
+		cb.user = this;
+		cb.minimize = [](void* user) { std::ignore = static_cast<SdlContext*>(user)->setMinimized(); };
+		cb.restore = [](void* user) { std::ignore = static_cast<SdlContext*>(user)->setFullscreen(false); };
+		cb.disconnect = [](void* user) { std::ignore = static_cast<SdlContext*>(user)->abortConnect(); };
+		quantardp_bar_init(cb);
+	}
+#endif
 
 	UINT32 windowCount = freerdp_settings_get_uint32(settings, FreeRDP_MonitorCount);
 
@@ -1468,6 +1486,20 @@ bool SdlContext::handleEvent(const SDL_WindowEvent& ev)
 
 	switch (ev.type)
 	{
+		case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+		case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+		case SDL_EVENT_WINDOW_SHOWN:
+		case SDL_EVENT_WINDOW_MINIMIZED:
+		case SDL_EVENT_WINDOW_RESTORED:
+		case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+			updateConnectionBar();
+			break;
+		default:
+			break;
+	}
+
+	switch (ev.type)
+	{
 		case SDL_EVENT_WINDOW_MOUSE_ENTER:
 			return restoreCursor();
 		case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
@@ -2352,6 +2384,25 @@ static HWND native_window(SDL_Window* window)
 #else
 	return reinterpret_cast<HWND>(
 	    static_cast<uintptr_t>(SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0)));
+#endif
+}
+
+void SdlContext::updateConnectionBar()
+{
+#if defined(QUANTARDP_CONNECTION_BAR)
+	auto window = getFirstWindow();
+	SDL_Window* sdlWindow = window ? window->window() : nullptr;
+	const bool fullscreen = sdlWindow && ((SDL_GetWindowFlags(sdlWindow) & SDL_WINDOW_FULLSCREEN) != 0);
+
+	/* The PC as the user named it: host, plus the port when it isn't the default one. */
+	auto settings = context()->settings;
+	std::string name;
+	if (const char* host = freerdp_settings_get_string(settings, FreeRDP_ServerHostname))
+		name = host;
+	const UINT32 port = freerdp_settings_get_uint32(settings, FreeRDP_ServerPort);
+	if (!name.empty() && port != 0 && port != 3389)
+		name += ":" + std::to_string(port);
+	quantardp_bar_update(native_window(sdlWindow), fullscreen, name.c_str());
 #endif
 }
 

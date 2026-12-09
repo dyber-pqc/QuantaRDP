@@ -114,6 +114,24 @@ BEGIN
     AUTOCHECKBOX    "&Reconnect if the connection is dropped", IDC_EXP_RECONNECT, 2, 168, 242, 10, WS_TABSTOP
 END
 
+IDD_SIGNIN DIALOGEX 0, 0, 246, 208
+STYLE DS_SHELLFONT | DS_CONTROL | WS_CHILD
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+    GROUPBOX        "Microsoft Entra ID", -1, 0, 0, 246, 80
+    CONTROL         "", IDC_ICO_WEBACCOUNT, "Static", SS_ICON | SS_CENTERIMAGE, 8, 13, 22, 22
+    AUTOCHECKBOX    "Use a &web account to sign in to the remote computer", IDC_WEBACCOUNT, 36, 13, 202, 10, WS_TABSTOP
+    LTEXT           "Sign in on Microsoft's sign-in page, so your organization's multifactor authentication applies, such as an approval request in Microsoft Authenticator, even when you sign in with a password. The remote computer must be joined to Microsoft Entra ID.", IDC_WEBACCOUNT_INFO, 36, 27, 202, 45
+    GROUPBOX        "Administration", -1, 0, 86, 246, 116
+    CONTROL         "", IDC_ICO_ADMIN, "Static", SS_ICON | SS_CENTERIMAGE, 8, 99, 22, 22
+    AUTOCHECKBOX    "Connect to the &administrative (console) session", IDC_ADMIN_SESSION, 36, 99, 202, 10, WS_TABSTOP
+    LTEXT           "For server administration. Does not use a Remote Desktop license.", -1, 48, 111, 190, 18
+    AUTOCHECKBOX    "&Restricted Admin mode", IDC_RESTRICTED_ADMIN, 36, 133, 202, 10, WS_TABSTOP
+    LTEXT           "Your credentials are not sent to the remote computer. You must be an administrator there.", -1, 48, 145, 190, 18
+    AUTOCHECKBOX    "R&un the session as administrator on this computer", IDC_RUN_AS_ADMIN, 36, 167, 202, 10, WS_TABSTOP
+    LTEXT           "Windows asks for permission each time you connect.", -1, 48, 179, 190, 9
+END
+
 IDD_ADVANCED DIALOGEX 0, 0, 246, 208
 STYLE DS_SHELLFONT | DS_CONTROL | WS_CHILD
 FONT 9, "Segoe UI", 400, 0, 0x1

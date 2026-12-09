@@ -22,6 +22,7 @@ struct ConnectProgress
 	std::wstring name;
 	std::wstring host;
 	PqcPolicy pqc = PqcPolicy::Prefer;
+	bool fullScreen = false;
 	HWND nearWnd = nullptr;
 };
 
@@ -58,6 +59,7 @@ struct Wnd
 	std::string partial;
 	bool logReadable = false;
 	bool hot = false, down = false, tracking = false;
+	HCURSOR busy = nullptr; // the arrow with the Dyber shield, instead of Windows' spinner
 };
 
 int S(const Wnd* w, int v)
@@ -83,6 +85,11 @@ void DeleteFonts(Wnd* w)
 			DeleteObject(*f);
 			*f = nullptr;
 		}
+	if (w->busy)
+	{
+		DestroyCursor(w->busy);
+		w->busy = nullptr;
+	}
 }
 
 void CreateFonts(Wnd* w)
@@ -93,6 +100,7 @@ void CreateFonts(Wnd* w)
 	w->body = MakeFont(10, FW_NORMAL, w->dpi);
 	w->icon = MakeIconFont(11, w->dpi);
 	w->iconSmall = MakeIconFont(10, w->dpi);
+	w->busy = MakeBadgeCursor(w->logo.data(), w->logo.size(), w->dpi);
 }
 
 std::wstring Widen(const std::string& s)
@@ -336,6 +344,15 @@ void Paint(Wnd* w, HDC target)
 	RECT sr = { S(w, 46), S(w, 148), right, S(w, 168) };
 	Text(dc, w->caption, color, sr, security, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 
+	// Full-screen sessions: how to get out of them, next to the Cancel button.
+	if (w->ctl->fullScreen)
+	{
+		const RECT cancel = CancelRect(w);
+		RECT hint = { S(w, 24), footer.top, cancel.left - S(w, 12), footer.bottom };
+		Text(dc, w->caption, p.text2, hint, L"Right Shift+Enter leaves full screen",
+		     DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+	}
+
 	DrawFluentButton(dc, CancelRect(w), L"Cancel", 0, false, w->hot, w->down, true, w->body, w->icon, w->dpi);
 
 	BitBlt(target, 0, 0, client.right, client.bottom, dc, 0, 0, SRCCOPY);
@@ -391,6 +408,17 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 			else if (wp == kPollTimer)
 				Poll(w);
 			return 0;
+		case WM_SETCURSOR:
+			if (LOWORD(lp) == HTCLIENT && w->busy)
+			{
+				POINT pt{};
+				GetCursorPos(&pt);
+				ScreenToClient(hwnd, &pt);
+				const RECT cancel = CancelRect(w);
+				SetCursor(PtInRect(&cancel, pt) ? LoadCursorW(nullptr, IDC_ARROW) : w->busy);
+				return TRUE;
+			}
+			break;
 		case WM_ERASEBKGND:
 			return 1;
 		case WM_PAINT:
@@ -563,6 +591,7 @@ ConnectHandle ShowConnecting(HWND nearWnd, const Profile& p, const LaunchedSessi
 	ctl->host = p.host;
 	ctl->name = p.displayName.empty() ? p.host : p.displayName;
 	ctl->pqc = p.pqc;
+	ctl->fullScreen = p.fullScreen;
 	ctl->nearWnd = nearWnd;
 	// The session shows its own prompts and window; let it take the foreground from us.
 	AllowSetForegroundWindow(ctl->pid);

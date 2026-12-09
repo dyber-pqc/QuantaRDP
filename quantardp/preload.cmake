@@ -52,7 +52,7 @@ set(WITH_MEDIA_FOUNDATION ON CACHE BOOL "H.264 via Media Foundation")
 set(WITH_WINMM ON CACHE BOOL "audio")
 set(WITH_FFMPEG OFF CACHE BOOL "dyber")
 set(WITH_SWSCALE OFF CACHE BOOL "dyber")
-set(WITH_WEBVIEW_AAD_AUTH_HELPER OFF CACHE BOOL "Entra ID popup helper - enable after first build")
+set(WITH_WEBVIEW_AAD_AUTH_HELPER ON CACHE BOOL "Entra ID web sign-in (WebView2) for /sec:aad")
 
 # Crypto: MD4/MD5/RC4 needed by NTLM come from internal code, so the OpenSSL
 # legacy provider is not required. OpenSSL >= 3.5 supplies ML-KEM (FIPS 203),

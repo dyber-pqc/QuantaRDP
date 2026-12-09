@@ -255,6 +255,30 @@ void SdlWindow::fullscreen(bool enter, bool forceOriginalDisplay)
 	}
 	std::ignore = SDL_SetWindowFullscreen(_window, enter);
 	std::ignore = SDL_SyncWindow(_window);
+#if defined(_WIN32)
+	/* A window created full screen has no windowed position of its own: it comes back at the
+	 * display's origin with its title bar above the screen, where it can't be dragged. Centre it
+	 * on its display instead. */
+	if (!enter)
+	{
+		const SDL_DisplayID display = SDL_GetDisplayForWindow(_window);
+		SDL_Rect usable = {};
+		int x = 0;
+		int y = 0;
+		int top = 0;
+		if (display != 0 && SDL_GetDisplayUsableBounds(display, &usable) &&
+		    SDL_GetWindowPosition(_window, &x, &y))
+		{
+			std::ignore = SDL_GetWindowBordersSize(_window, &top, nullptr, nullptr, nullptr);
+			if (y - top < usable.y)
+			{
+				std::ignore = SDL_SetWindowPosition(_window, static_cast<int>(SDL_WINDOWPOS_CENTERED_DISPLAY(display)),
+				                                    static_cast<int>(SDL_WINDOWPOS_CENTERED_DISPLAY(display)));
+				std::ignore = SDL_SyncWindow(_window);
+			}
+		}
+	}
+#endif
 }
 
 void SdlWindow::minimize()

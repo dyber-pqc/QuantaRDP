@@ -12,6 +12,7 @@
 #define IDD_ADVANCED 104
 #define IDD_EXPERIENCE 106
 #define IDD_GATEWAY 107
+#define IDD_SIGNIN 108
 
 // Main dialog (mstsc layout: banner, collapsed fields or tabs, bottom buttons)
 #define IDC_TABS 1000
@@ -91,6 +92,15 @@
 #define IDC_ICO_AUTH 1808
 #define IDC_ICO_GW 1809
 #define IDC_ICO_PQC 1810
+#define IDC_ICO_WEBACCOUNT 1811
+#define IDC_ICO_ADMIN 1812
+
+// Sign-in tab
+#define IDC_WEBACCOUNT 1900
+#define IDC_WEBACCOUNT_INFO 1901
+#define IDC_ADMIN_SESSION 1902
+#define IDC_RESTRICTED_ADMIN 1903
+#define IDC_RUN_AS_ADMIN 1904
 
 // Network tools page (toolspage.cpp): text boxes, console and tools
 #define IDC_T_HOST 1500

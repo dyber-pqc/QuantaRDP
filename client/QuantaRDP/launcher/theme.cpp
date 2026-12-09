@@ -324,6 +324,61 @@ void DrawPng(HDC dc, const RECT& rc, const void* data, size_t size)
 	stream->Release();
 }
 
+HCURSOR MakeBadgeCursor(const void* png, size_t size, UINT dpi)
+{
+	const int n = std::max(32, GetSystemMetricsForDpi(SM_CXCURSOR, dpi));
+	const float k = static_cast<float>(n) / 32.0f;
+	Gdiplus::Bitmap canvas(n, n, PixelFormat32bppARGB);
+	{
+		Gdiplus::Graphics gr(&canvas);
+		gr.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+		gr.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+		gr.Clear(Gdiplus::Color(0, 0, 0, 0));
+		// The standard arrow: white with a black outline.
+		const Gdiplus::PointF arrow[] = { { 1, 1 },     { 1, 18.5f }, { 5.2f, 14.6f }, { 8.2f, 21.2f },
+			                              { 10.6f, 20.2f }, { 7.7f, 13.7f }, { 13.4f, 13.7f } };
+		Gdiplus::PointF pts[ARRAYSIZE(arrow)];
+		for (size_t i = 0; i < ARRAYSIZE(arrow); i++)
+			pts[i] = { arrow[i].X * k, arrow[i].Y * k };
+		Gdiplus::SolidBrush white(Gdiplus::Color(255, 255, 255, 255));
+		Gdiplus::Pen black(Gdiplus::Color(255, 0, 0, 0), std::max(1.0f, k));
+		black.SetLineJoin(Gdiplus::LineJoinRound);
+		gr.FillPolygon(&white, pts, ARRAYSIZE(pts));
+		gr.DrawPolygon(&black, pts, ARRAYSIZE(pts));
+		// The Dyber shield where the "busy" spinner would be.
+		if (png && size)
+		{
+			if (IStream* stream = SHCreateMemStream(static_cast<const BYTE*>(png), (UINT)size))
+			{
+				{
+					Gdiplus::Bitmap logo(stream);
+					if (logo.GetLastStatus() == Gdiplus::Ok)
+						gr.DrawImage(&logo, 12.0f * k, 12.0f * k, 19.0f * k, 19.0f * k);
+				}
+				stream->Release();
+			}
+		}
+	}
+	HICON icon = nullptr;
+	if (canvas.GetHICON(&icon) != Gdiplus::Ok || !icon)
+		return nullptr;
+	ICONINFO ii{};
+	HCURSOR cursor = nullptr;
+	if (GetIconInfo(icon, &ii))
+	{
+		ii.fIcon = FALSE;
+		ii.xHotspot = static_cast<DWORD>(k);
+		ii.yHotspot = static_cast<DWORD>(k);
+		cursor = CreateIconIndirect(&ii);
+		if (ii.hbmMask)
+			DeleteObject(ii.hbmMask);
+		if (ii.hbmColor)
+			DeleteObject(ii.hbmColor);
+	}
+	DestroyIcon(icon);
+	return cursor;
+}
+
 void Text(HDC dc, HFONT font, COLORREF color, const RECT& rc, const std::wstring& s, UINT format)
 {
 	HGDIOBJ old = SelectObject(dc, font);

@@ -15,7 +15,7 @@ All QuantaRDP changes live in new directories, so upstream releases merge cleanl
 |---|---|
 | `quantardp/` | Build manifest (`vcpkg.json`), CMake preset (`preload.cmake`), `build.ps1`, signing hook, OpenSSL PQC policies |
 | `client/QuantaRDP/` | `QuantaRDP.exe` launcher: home window, Quick Connect, network tools (Win32), default `quantardp.ini`, MSI config (`CMakeCPack.cmake`, `installer/`) |
-| `client/QuantaRDP/session/` | Native Windows dialogs for the session client: the Windows Security sign-in prompt and task dialogs for certificates and messages |
+| `client/QuantaRDP/session/` | Native Windows UI for the session client: the Windows Security sign-in prompt, task dialogs for certificates and messages, and the full-screen connection bar |
 | `.github/workflows/quantardp-*.yml` | Windows build/package CI and the weekly upstream sync |
 | `.github/README.md`, `.github/SECURITY.md`, `NOTICE` | Repository front page, security policy, attribution |
 
@@ -23,17 +23,23 @@ A few upstream files carry small, guarded changes:
 
 | Path | Change |
 |---|---|
-| `libfreerdp/crypto/tls.c` | Logs the negotiated TLS protocol, cipher and key-exchange group |
+| `libfreerdp/crypto/tls.c` | Logs the negotiated TLS protocol, cipher and key-exchange group, and passes them to the connection bar (`QUANTARDP_TLS_GROUP`) |
+| `libfreerdp/core/nego.c` | A server that refuses Microsoft Entra ID sign-in (RDSAAD) falls back to NLA/TLS, instead of following the failure code down to legacy RDP security |
+| `client/common/cmdline.c` | Accepts `/sec:aad:on` (upstream matched only a bare `aad`) |
+| `client/common/webview-aad-helper/CMakeLists.txt` | On Windows the Entra ID sign-in helper installs next to the client, where the client looks for it |
+| `client/SDL/SDL3/sdl_freerdp.cpp` | Applies `/quantardp-setenv:NAME=VALUE` arguments first, because an elevated ("Run as administrator") session does not inherit the launcher's environment |
+| `client/SDL/SDL3/sdl_context.cpp`, `sdl_window.cpp` | Under `QUANTARDP_CONNECTION_BAR`, shows the connection bar in full screen; leaving full screen keeps the title bar on screen |
 | `client/SDL/SDL3/dialogs/sdl_dialogs.cpp` | Under `QUANTARDP_NATIVE_DIALOGS`, hands sign-in, certificate and message prompts to `client/QuantaRDP/session/` |
 | `client/SDL/SDL3/dialogs/sdl_connection_dialog_wrapper.cpp` | Under `QUANTARDP_NATIVE_DIALOGS`, skips the SDL error box when the launcher (`QUANTARDP_LAUNCHER=1`) explains the failure itself |
 
 The FreeRDP build system picks up `client/QuantaRDP` by itself. Its `ModuleOptions.cmake` declares
-vendor `Dyber`, which matches `VENDOR` in `quantardp/preload.cmake`. No upstream CMake files are edited.
+vendor `Dyber`, which matches `VENDOR` in `quantardp/preload.cmake`. The only upstream CMake change is the helper's install directory, listed above.
 
 The installed layout in `C:\Program Files\QuantaRDP\bin` is:
 
 - `QuantaRDP.exe`: the home window (saved PCs), Quick Connect (`/classic`) and network tools (`/tools`). It has a Start Menu shortcut and is listed under "Open with" for `.rdp` files. After a session it explains failures in mstsc wording, with a one-click retry in PQC Preferred when Required can't be met.
 - `QuantaRDP-session.exe`: the FreeRDP SDL3 client, started by the launcher. It runs the RDP session.
+- `freerdp-webview-aad-helper.exe`: the Microsoft Entra ID sign-in window (WebView2). It is used when a PC has "Use a web account to sign in" turned on or the user name starts with `AzureAD\`. The tenant's multifactor authentication, such as an Authenticator approval, then applies even when the user signs in with a password.
 - `openssl\pqc-{preferred,required,off}.cnf`: the TLS key-exchange policies.
 - `quantardp.ini`: the default managed settings.
 

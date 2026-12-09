@@ -131,6 +131,10 @@ class SdlContext
 	/** main thread: refreshes the RemoteApp windows' info railWindowInfoChanged() queued */
 	void flushWindowInfo();
 
+	/** main thread: QuantaRDP's connection bar follows the session window's full-screen state
+	 *  (no-op in other builds) */
+	void updateConnectionBar();
+
 	/** main thread: draws the mapped renderers (rdpContext::bitmapRenderService) where the
 	 *  Geometry Tracking channel puts them */
 	[[nodiscard]] bool presentRenderers();

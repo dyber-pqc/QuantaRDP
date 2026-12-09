@@ -3814,7 +3814,7 @@ static int parse_sec_options(rdpSettings* settings, const COMMAND_LINE_ARGUMENT_
 			id = FreeRDP_NlaSecurity;
 		else if (option_starts_with("ext", cur)) /* NLA Extended */
 			id = FreeRDP_ExtSecurity;
-		else if (option_equals("aad", cur)) /* RDSAAD */
+		else if (option_starts_with("aad", cur)) /* RDSAAD; "aad:on" too */
 			id = FreeRDP_AadSecurity;
 		else
 		{

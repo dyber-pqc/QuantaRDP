@@ -38,7 +38,8 @@ const wchar_t* const kModeledKeys[] = {
 	L"networkautodetect",  L"disable wallpaper",  L"allow font smoothing", L"allow desktop composition",
 	L"disable full window drag", L"disable menu anims", L"disable themes", L"bitmapcachepersistenable",
 	L"autoreconnection enabled", L"authentication level", L"quantardp display name",
-	L"quantardp last log", L"quantardp last connected",
+	L"quantardp last log", L"quantardp last connected", L"enablerdsaadauth", L"administrative session",
+	L"quantardp restricted admin", L"quantardp run as administrator",
 	L"password 51" /* never kept: passwords are not stored */
 };
 
@@ -240,6 +241,14 @@ bool LoadRdpFile(const std::wstring& path, Profile& p, std::wstring& error)
 			p.reconnect = ival != 0;
 		else if (key == L"authentication level")
 			p.authLevel = (ival == 0) ? AuthLevel::Connect : (ival == 1) ? AuthLevel::Deny : AuthLevel::Warn;
+		else if (key == L"enablerdsaadauth")
+			p.webAccount = ival != 0;
+		else if (key == L"administrative session")
+			p.adminSession = ival != 0;
+		else if (key == L"quantardp restricted admin")
+			p.restrictedAdmin = ival != 0;
+		else if (key == L"quantardp run as administrator")
+			p.runAsAdmin = ival != 0;
 	}
 
 	// mstsc writes both keys; "networkautodetect:i:1" means "Detect connection quality automatically".
@@ -287,6 +296,13 @@ bool SaveRdpFile(const std::wstring& path, const Profile& p, std::wstring& error
 	                                             : 4)
 	  << L"\r\n";
 	o << L"quantardp pqc mode:s:" << PqcPolicyName(p.pqc) << L"\r\n";
+	o << L"enablerdsaadauth:i:" << (p.webAccount ? 1 : 0) << L"\r\n";
+	if (p.adminSession)
+		o << L"administrative session:i:1\r\n";
+	if (p.restrictedAdmin)
+		o << L"quantardp restricted admin:i:1\r\n";
+	if (p.runAsAdmin)
+		o << L"quantardp run as administrator:i:1\r\n";
 	if (!p.extraArgs.empty())
 		o << L"quantardp extra args:s:" << p.extraArgs << L"\r\n";
 	if (!p.displayName.empty())
@@ -360,6 +376,11 @@ std::wstring QuoteArg(const std::wstring& arg)
 	}
 	q.push_back(L'"');
 	return q;
+}
+
+bool UsesWebAccount(const Profile& p)
+{
+	return p.webAccount || _wcsnicmp(p.user.c_str(), L"AzureAD\\", 8) == 0;
 }
 
 std::vector<std::wstring> BuildClientArgs(const Profile& p, const std::wstring& forcedArgs)
@@ -447,6 +468,17 @@ std::vector<std::wstring> BuildClientArgs(const Profile& p, const std::wstring& 
 	// RSA/DHE key exchange would be possible.
 	if (p.pqc == PqcPolicy::Require)
 		a.push_back(L"/tls:enforce:1.3");
+
+	// Sign-in. Entra ID web sign-in goes through Microsoft's sign-in page in a WebView2 window
+	// (freerdp-webview-aad-helper), so the tenant's MFA - an Authenticator push - applies even
+	// when the user signs in with a password. "aad:on" adds it to the offered protocols: a PC
+	// without Entra ID sign-in still gets NLA.
+	if (UsesWebAccount(p))
+		a.push_back(L"/sec:aad:on");
+	if (p.adminSession)
+		a.push_back(L"/admin");
+	if (p.restrictedAdmin)
+		a.push_back(L"/restricted-admin");
 
 	for (auto& x : SplitArgs(p.extraArgs))
 		a.push_back(std::move(x));

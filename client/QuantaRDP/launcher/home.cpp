@@ -290,6 +290,9 @@ void BuildSettingRows()
 	                   pol.lockPqc ? L"Set by your administrator (quantardp.ini)."
 	                               : L"Preferred uses hybrid ML-KEM key exchange when the PC supports it.",
 	                   0, L"", h.pqcCombo });
+	h.rows.push_back({ Glyph::Keyboard, L"Full-screen sessions",
+	                   L"Use the bar at the top of the screen, or Right Shift+Enter to leave full screen, Right "
+	                   L"Shift+M to minimize and Right Shift+D to disconnect." });
 	h.rows.push_back({ Glyph::Key, L"Saved credentials",
 	                   pol.allowSavedCredentials
 	                       ? L"Passwords you chose to remember are kept in Windows Credential Manager."

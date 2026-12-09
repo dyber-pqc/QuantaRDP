@@ -643,9 +643,35 @@ static void SDLCALL rdp_file_cb(void* userdata, const char* const* filelist,
 	return rdp;
 }
 
+#if defined(_WIN32)
+/* QuantaRDP: a session started elevated ("Run as administrator") does not inherit the launcher's
+ * environment, so the launcher passes it as /quantardp-setenv:NAME=VALUE (UTF-8) arguments. They
+ * are applied before anything reads the environment (WLog, OpenSSL, SDL) and then dropped. */
+static bool quantardp_setenv_arg(const char* arg)
+{
+	static const char prefix[] = "/quantardp-setenv:";
+	if (!arg || strncmp(arg, prefix, sizeof(prefix) - 1) != 0)
+		return false;
+	const char* kv = arg + sizeof(prefix) - 1;
+	const int n = MultiByteToWideChar(CP_UTF8, 0, kv, -1, nullptr, 0);
+	if (n > 1)
+	{
+		std::wstring w(static_cast<size_t>(n), L'\0');
+		MultiByteToWideChar(CP_UTF8, 0, kv, -1, w.data(), n);
+		w.resize(static_cast<size_t>(n) - 1);
+		const auto eq = w.find(L'=');
+		if (eq != std::wstring::npos && eq > 0)
+			SetEnvironmentVariableW(w.substr(0, eq).c_str(), w.substr(eq + 1).c_str());
+	}
+	return true;
+}
+#endif
+
 int main(int argc, char* argv[])
 {
 #if defined(_WIN32)
+	for (auto x = 1; x < argc; x++)
+		(void)quantardp_setenv_arg(argv[x]);
 	sdl::win32::release_transient_console();
 #endif
 
@@ -669,9 +695,15 @@ int main(int argc, char* argv[])
 	std::vector<char*> args;
 	args.reserve(WINPR_ASSERTING_INT_CAST(size_t, argc));
 	for (auto x = 0; x < argc; x++)
+	{
+#if defined(_WIN32)
+		if (x > 0 && strncmp(argv[x], "/quantardp-setenv:", 18) == 0)
+			continue;
+#endif
 		args.push_back(argv[x]);
+	}
 
-	if (argc == 1)
+	if (args.size() == 1)
 	{
 		rdp_file = getRdpFile();
 		if (!rdp_file.empty())

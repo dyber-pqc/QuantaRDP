@@ -1106,6 +1106,15 @@ TlsHandshakeResult freerdp_tls_handshake(rdpTls* tls)
 #endif
 		WLog_INFO(TAG, "TLS negotiated: protocol=%s cipher=%s group=%s", SSL_get_version(tls->ssl),
 		          SSL_get_cipher_name(tls->ssl), group ? group : "unknown");
+#if defined(_WIN32)
+		/* QuantaRDP: the session's connection bar shows the key exchange of the RDP host's TLS
+		 * (not the RD Gateway's), read from this process's environment. */
+		if (tls->isClientMode && !tls->isGatewayTransport)
+		{
+			SetEnvironmentVariableA("QUANTARDP_TLS_GROUP", group ? group : "");
+			SetEnvironmentVariableA("QUANTARDP_TLS_PROTOCOL", SSL_get_version(tls->ssl));
+		}
+#endif
 	}
 
 	int verify_status = 0;

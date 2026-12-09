@@ -617,6 +617,14 @@ static void nego_attempt_rdsaad(rdpNego* nego)
 	nego->RequestedProtocols = PROTOCOL_RDSAAD;
 	WLog_Print(nego->log, WLOG_DEBUG, "Attempting RDS AAD Auth security");
 
+	/* QuantaRDP: this request offers RDSAAD alone, so a refusal only means "no Entra ID sign-in
+	 * here". nego_process_negotiation_failure() would otherwise follow the failure code - for
+	 * SSL_NOT_ALLOWED_BY_SERVER down to legacy RDP security without TLS. Keep the protocols the
+	 * user enabled and continue with NLA / TLS as if RDSAAD had not been offered. */
+	BOOL enabled[ARRAYSIZE(nego->EnabledProtocols)] = WINPR_C_ARRAY_INIT;
+	memcpy(enabled, nego->EnabledProtocols, sizeof(enabled));
+	const BOOL sendNegoData = nego->sendNegoData;
+
 	if (!nego_transport_connect(nego))
 	{
 		nego_set_state(nego, NEGO_STATE_FAIL);
@@ -640,6 +648,13 @@ static void nego_attempt_rdsaad(rdpNego* nego)
 	if (nego_get_state(nego) != NEGO_STATE_FINAL)
 	{
 		nego_transport_disconnect(nego);
+
+		memcpy(nego->EnabledProtocols, enabled, sizeof(enabled));
+		nego->EnabledProtocols[PROTOCOL_RDSAAD] = FALSE;
+		nego->sendNegoData = sendNegoData;
+		nego->failureCode = 0;
+		WLog_Print(nego->log, WLOG_INFO,
+		           "Microsoft Entra ID sign-in is not available on this computer; using NLA/TLS");
 
 		if (nego->EnabledProtocols[PROTOCOL_HYBRID_EX])
 			nego_set_state(nego, NEGO_STATE_EXT);
