@@ -197,8 +197,16 @@ namespace
 		                             void* arg)
 		{
 			(void)wv;
+#if defined(_WIN32)
+			/* WebView2 reports the finished event with the page actually shown (get_Source), and
+			 * a redirect to the ms-appx-web:// broker URI (or any target that fails to load) never
+			 * becomes that page; NavigationStarting carries the target URI itself. */
+			if ((type != WEBVIEW_LOAD_STARTED) && (type != WEBVIEW_LOAD_FINISHED))
+				return;
+#else
 			if (type != WEBVIEW_LOAD_FINISHED)
 				return;
+#endif
 			static_cast<Session*>(arg)->onNavigate(uri);
 		}
 

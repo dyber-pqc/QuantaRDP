@@ -781,9 +781,10 @@ static BOOL aad_auth_helper_get_rdsaad_access_token(AadAuthHelper* helper,
 	rdpClientContext* cctx = helper->context;
 	WINPR_ASSERT(cctx);
 
-	const char* title = "FreeRDP WebView - AAD access token";
+	/* the sign-in window's title: name the product this build is branded as */
+	const char* title = "Sign in to the remote computer - " FREERDP_PRODUCT_STRING;
 	if (requestType == FREERDP_CLIENT_AAD_AVD_AUTH_REQUEST)
-		title = "FreeRDP WebView - AVD access token";
+		title = "Sign in to Azure Virtual Desktop - " FREERDP_PRODUCT_STRING;
 
 	char* request = freerdp_client_get_aad_url(cctx, requestType, scope);
 	if (!request)

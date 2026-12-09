@@ -25,6 +25,14 @@ set(SESSION_ICON_RC "${CMAKE_CURRENT_BINARY_DIR}/session-icon.rc")
 file(CONFIGURE OUTPUT "${SESSION_ICON_RC}" CONTENT "1 ICON \"${DYBER_ICON_RC}\"\n" @ONLY)
 target_sources(sdl3-freerdp PRIVATE "${SESSION_ICON_RC}")
 
+# Entra ID sign-in window (WebView2 helper): its window class loads icon IDI_APPLICATION (32512)
+# from the helper's own resources, so give it the Dyber icon under that ID.
+if(TARGET freerdp-webview-aad-helper)
+  set(AAD_HELPER_ICON_RC "${CMAKE_CURRENT_BINARY_DIR}/aad-helper-icon.rc")
+  file(CONFIGURE OUTPUT "${AAD_HELPER_ICON_RC}" CONTENT "32512 ICON \"${DYBER_ICON_RC}\"\n" @ONLY)
+  target_sources(freerdp-webview-aad-helper PRIVATE "${AAD_HELPER_ICON_RC}")
+endif()
+
 # Logo in the session's SDL dialogs (connecting, certificate, credential prompts).
 # Upstream compiles resources/FreeRDP_Icon.svg into client/SDL/common/res; we replace the
 # generated source with our PNG under the same resource name. SDL_image detects the format
