@@ -26,7 +26,7 @@ A few upstream files carry small, guarded changes:
 | `libfreerdp/crypto/tls.c` | Logs the negotiated TLS protocol, cipher and key-exchange group, and passes them to the connection bar (`QUANTARDP_TLS_GROUP`) |
 | `libfreerdp/core/nego.c` | A server that refuses Microsoft Entra ID sign-in (RDSAAD) falls back to NLA/TLS, instead of following the failure code down to legacy RDP security |
 | `client/common/cmdline.c` | Accepts `/sec:aad:on` (upstream matched only a bare `aad`) |
-| `client/common/webview-aad-helper/CMakeLists.txt` | On Windows the Entra ID sign-in helper installs next to the client, where the client looks for it |
+| `client/common/webview-aad-helper/CMakeLists.txt` | On Windows the Entra ID sign-in helper installs next to the client, where the client looks for it. The `webview` dependency is pinned to a commit instead of a branch |
 | `client/SDL/SDL3/sdl_freerdp.cpp` | Applies `/quantardp-setenv:NAME=VALUE` arguments first, because an elevated ("Run as administrator") session does not inherit the launcher's environment |
 | `client/SDL/SDL3/sdl_context.cpp`, `sdl_window.cpp` | Under `QUANTARDP_CONNECTION_BAR`, shows the connection bar in full screen; leaving full screen keeps the title bar on screen |
 | `client/SDL/SDL3/dialogs/sdl_dialogs.cpp` | Under `QUANTARDP_NATIVE_DIALOGS`, hands sign-in, certificate and message prompts to `client/QuantaRDP/session/` |

@@ -41,7 +41,13 @@ set(WEBVIEW_BUILD_SHARED_LIBRARY OFF CACHE INTERNAL "fetchcontent default")
 set(WEBVIEW_BUILD_STATIC_LIBRARY ON CACHE INTERNAL "fetchcontent default")
 set(WEBVIEW_BUILD_TESTS OFF CACHE INTERNAL "fetchcontent default")
 set(WEBVIEW_BUILD_EXAMPLES OFF CACHE INTERNAL "fetchcontent default")
-FetchContent_Declare(webview GIT_REPOSITORY https://github.com/akallabeth/webview GIT_TAG navigation-listener SYSTEM)
+# Pinned to a commit of the "navigation-listener" branch, so a moved branch cannot change what
+# gets built. Update deliberately: git ls-remote https://github.com/akallabeth/webview navigation-listener
+FetchContent_Declare(
+  webview GIT_REPOSITORY https://github.com/akallabeth/webview
+  GIT_TAG 2a0a1303c5e8c9c5b73fa9e461739042ebdabe6f # navigation-listener
+  SYSTEM
+)
 FetchContent_MakeAvailable(webview)
 
 add_executable(${PROJECT_NAME} main.cpp redirect_watcher.hpp redirect_watcher.cpp)
