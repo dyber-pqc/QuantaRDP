@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "classic.hpp"
+#include "connectwnd.hpp"
 #include "policy.hpp"
 #include "resource.h"
 #include "store.hpp"
@@ -510,11 +511,14 @@ void WaitAndExplain(LaunchedSession s, Profile p, const std::wstring& forcedArgs
 {
 	for (;;)
 	{
+		const ConnectHandle connecting = ShowConnecting(nullptr, p, s);
 		WaitForSingleObject(s.process, INFINITE);
 		DWORD code = 0;
 		GetExitCodeProcess(s.process, &code);
 		CloseHandle(s.process);
 		s.process = nullptr;
+		if (ConnectCancelled(connecting))
+			return;
 
 		const FailureAction a = ExplainSessionExit(nullptr, p, code, ReadSessionLog(s.logPath));
 		if (a == FailureAction::OpenTools)

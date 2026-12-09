@@ -15,11 +15,13 @@
 #include <vector>
 
 #include "classic.hpp"
+#include "connectwnd.hpp"
 #include "pcdialog.hpp"
 #include "resource.h"
 #include "session.hpp"
 #include "store.hpp"
 #include "theme.hpp"
+#include "toolspage.hpp"
 
 namespace
 {
@@ -40,6 +42,7 @@ constexpr int kRowH = 70;
 enum class Page
 {
 	Devices,
+	Tools,
 	Settings
 };
 
@@ -95,6 +98,7 @@ struct Running
 	std::wstring logPath;
 	std::wstring pcPath; // empty for Quick Connect
 	Profile profile;
+	ConnectHandle connecting; // the "Connecting to" window; knows whether the user cancelled
 };
 
 struct SettingRow
@@ -115,6 +119,7 @@ struct Home
 	HWND search = nullptr;
 	HWND themeCombo = nullptr;
 	HWND pqcCombo = nullptr;
+	HWND tools = nullptr; // Network tools page (child window)
 	UINT dpi = 96;
 	HFONT title = nullptr, subtitle = nullptr, body = nullptr, strong = nullptr, caption = nullptr;
 	HFONT icon = nullptr, iconSmall = nullptr, iconLarge = nullptr, iconHuge = nullptr;
@@ -198,6 +203,7 @@ void ApplyTheme()
 	for (HWND c : { h.search, h.themeCombo, h.pqcCombo })
 		if (c)
 			InvalidateRect(c, nullptr, TRUE);
+	ToolsPageThemeChanged(h.tools);
 }
 
 // ---------------------------------------------------------------------------
@@ -289,9 +295,6 @@ void BuildSettingRows()
 	                       ? L"Passwords you chose to remember are kept in Windows Credential Manager."
 	                       : L"Your administrator turned off saved passwords.",
 	                   BtnCredMgr, L"Open Credential Manager" });
-	h.rows.push_back({ Glyph::Network, L"Network tools",
-	                   L"Ping, port and DNS checks, speed test, bandwidth test and the RDP / TLS / PQC check.",
-	                   BtnTools, L"Open" });
 	h.rows.push_back({ Glyph::Folder, L"Session logs",
 	                   L"Each session records the negotiated TLS protocol, cipher and key exchange group.", BtnLogs,
 	                   L"Open folder" });
@@ -327,7 +330,25 @@ void Relayout()
 	const int right = c.right - S(kPad);
 	const int top = S(28) - h.scroll;
 
-	if (h.page == Page::Devices)
+	if (h.tools)
+	{
+		if (h.page == Page::Tools)
+		{
+			SetWindowPos(h.tools, nullptr, c.left, c.top, c.right - c.left, c.bottom - c.top,
+			             SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+		}
+		else
+			ShowWindow(h.tools, SW_HIDE);
+	}
+
+	if (h.page == Page::Tools)
+	{
+		ShowWindow(h.search, SW_HIDE);
+		ShowWindow(h.themeCombo, SW_HIDE);
+		ShowWindow(h.pqcCombo, SW_HIDE);
+		h.contentH = c.bottom - c.top; // the page lays itself out and does not scroll
+	}
+	else if (h.page == Page::Devices)
 	{
 		ShowWindow(h.themeCombo, SW_HIDE);
 		ShowWindow(h.pqcCombo, SW_HIDE);
@@ -507,6 +528,7 @@ void PaintNav(HDC dc, const RECT& client)
 		if (!hit)
 			continue;
 		const bool selected = (it.id == NavDevices && h.page == Page::Devices) ||
+		                      (it.id == NavTools && h.page == Page::Tools) ||
 		                      (it.id == NavSettings && h.page == Page::Settings);
 		const bool hot = IsHot(HitKind::Nav, it.id);
 		if (selected || hot)
@@ -782,8 +804,9 @@ void Paint(HDC target)
 	SelectClipRgn(dc, clip);
 	if (h.page == Page::Devices)
 		PaintDevices(dc, c);
-	else
+	else if (h.page == Page::Settings)
 		PaintSettings(dc, c);
+	// Page::Tools: the tools page child window covers the content area.
 	SelectClipRgn(dc, nullptr);
 	DeleteObject(clip);
 
@@ -798,10 +821,10 @@ void Paint(HDC target)
 // ---------------------------------------------------------------------------
 // Actions
 
-void WatchSession(LaunchedSession s, const Profile& p, const std::wstring& pcPath)
+void WatchSession(LaunchedSession s, const Profile& p, const std::wstring& pcPath, const ConnectHandle& connecting)
 {
 	const int id = h.nextSession++;
-	h.running[id] = { s.process, s.logPath, pcPath, p };
+	h.running[id] = { s.process, s.logPath, pcPath, p, connecting };
 	struct Arg
 	{
 		HWND hwnd;
@@ -833,6 +856,7 @@ void StartSession(Profile p, const std::wstring& pcPath)
 	LaunchedSession s;
 	if (!LaunchSession(h.hwnd, p, AppPolicy().forcedArgs, s))
 		return;
+	const ConnectHandle connecting = ShowConnecting(h.hwnd, p, s);
 	if (!pcPath.empty())
 	{
 		Profile saved = p;
@@ -844,7 +868,7 @@ void StartSession(Profile p, const std::wstring& pcPath)
 			SaveRdpFile(pcPath, saved, err);
 		}
 	}
-	WatchSession(s, p, pcPath);
+	WatchSession(s, p, pcPath, connecting);
 	Reload();
 	Refresh();
 }
@@ -879,12 +903,15 @@ void AddPc()
 	}
 }
 
+void SetPage(Page page);
+
+// Network tools are a page of this window; "Check PQC support" fills in the PC and runs the
+// RDP / TLS / PQC check there.
 void OpenTools(const std::wstring& host, bool check)
 {
-	std::wstring args = L"/tools";
-	if (!host.empty())
-		args += L" " + QuoteArg(host) + (check ? L" /check" : L"");
-	StartSelf(args);
+	SetPage(Page::Tools);
+	if (check && !host.empty())
+		ToolsPageRunCheck(h.tools, host);
 }
 
 void ShowCardMenu(int visibleIndex, POINT screen)
@@ -999,6 +1026,8 @@ void SetPage(Page page)
 	Refresh();
 	if (page == Page::Devices)
 		SetFocus(h.hwnd);
+	else if (page == Page::Tools)
+		ToolsPageFocus(h.tools);
 }
 
 void Activate(const Hit& hit, POINT screen)
@@ -1083,6 +1112,8 @@ void SessionEnded(int id, DWORD code)
 	CloseHandle(r.process);
 	Reload();
 	Refresh();
+	if (ConnectCancelled(r.connecting))
+		return; // the user cancelled the connection
 
 	const FailureAction a = ExplainSessionExit(h.hwnd, r.profile, code, ReadSessionLog(r.logPath));
 	if (a == FailureAction::RetryPreferred)
@@ -1158,6 +1189,14 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 				SendMessageW(h.pqcCombo, CB_ADDSTRING, 0, (LPARAM)t);
 			SendMessageW(h.pqcCombo, CB_SETCURSEL, (WPARAM)UserDefaultPqc(), 0);
 			EnableWindow(h.pqcCombo, !AppPolicy().lockPqc);
+			{
+				ToolsSettings ts;
+				ts.speedDownUrl = AppPolicy().speedDownUrl;
+				ts.speedUpUrl = AppPolicy().speedUpUrl;
+				ts.speedStreams = AppPolicy().speedStreams;
+				ts.bandwidthPort = AppPolicy().bandwidthPort;
+				h.tools = CreateToolsPage(hwnd, ts, false);
+			}
 			CreateFonts();
 			ApplyTheme();
 			Reload();
@@ -1456,9 +1495,11 @@ int RunHome(HINSTANCE inst)
 		DWORD code = 0;
 		GetExitCodeProcess(r.process, &code);
 		CloseHandle(r.process);
+		if (ConnectCancelled(r.connecting))
+			continue;
 		const FailureAction a = ExplainSessionExit(nullptr, r.profile, code, ReadSessionLog(r.logPath));
-		if (a == FailureAction::OpenTools)
-			OpenTools(r.profile.host, true);
+		if (a == FailureAction::OpenTools) // the home window is gone: open the tools in their own window
+			StartSelf(L"/tools " + QuoteArg(r.profile.host) + L" /check");
 		else if (a == FailureAction::RetryPreferred)
 		{
 			Profile p = r.profile;

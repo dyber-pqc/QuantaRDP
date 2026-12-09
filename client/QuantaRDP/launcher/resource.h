@@ -10,7 +10,6 @@
 #define IDD_DISPLAY 102
 #define IDD_RESOURCES 103
 #define IDD_ADVANCED 104
-#define IDD_TOOLS 105
 #define IDD_EXPERIENCE 106
 #define IDD_GATEWAY 107
 
@@ -93,20 +92,14 @@
 #define IDC_ICO_GW 1809
 #define IDC_ICO_PQC 1810
 
-// Network tools window
+// Network tools page (toolspage.cpp): text boxes, console and tools
 #define IDC_T_HOST 1500
 #define IDC_T_PORTS 1501
 #define IDC_T_COUNT 1502
 #define IDC_T_TIMEOUT 1503
 #define IDC_T_DNSTYPE 1504
 #define IDC_T_DNSSERVER 1505
-#define IDC_T_RESOLVE 1506
 #define IDC_T_OUTPUT 1507
-#define IDC_T_STOP 1508
-#define IDC_T_COPY 1509
-#define IDC_T_SAVE 1510
-#define IDC_T_CLEAR 1511
-#define IDC_T_STATUS 1512
 #define IDC_T_DURATION 1513
 #define IDC_T_UDPRATE 1514
 #define IDC_T_STREAMS 1515

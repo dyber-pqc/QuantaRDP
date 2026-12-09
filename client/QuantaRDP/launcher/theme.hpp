@@ -75,6 +75,16 @@ SIZE TextSize(HDC dc, HFONT font, const std::wstring& s);
 
 COLORREF Blend(COLORREF a, COLORREF b, int amount /* 0..255 of b */);
 
+/* Fluent button: accent (filled) or standard (control fill with a stroke). glyph 0 = no icon. */
+void DrawFluentButton(HDC dc, const RECT& rc, const std::wstring& text, wchar_t glyph, bool accent, bool hot,
+                      bool down, bool enabled, HFONT font, HFONT iconFont, UINT dpi);
+/* Indeterminate progress bar: a rounded accent segment that slides across the track; phase 0..1. */
+void DrawIndeterminateBar(HDC dc, const RECT& track, double phase, COLORREF trackColor, COLORREF accent);
+/* Monospace font for logs: Cascadia Mono (Windows 11) or Consolas. */
+HFONT MakeMonoFont(int pt, UINT dpi);
+/* The raised content layer of the home window (Windows App style). */
+COLORREF LayerColor();
+
 /* Icon glyphs (Segoe Fluent Icons / Segoe MDL2 Assets code points). */
 namespace Glyph
 {
@@ -105,4 +115,16 @@ constexpr wchar_t Color = 0xE790;
 constexpr wchar_t Key = 0xE8D7;
 constexpr wchar_t Clock = 0xE823;
 constexpr wchar_t Help = 0xE897;
+constexpr wchar_t Save = 0xE74E;
+constexpr wchar_t Stop = 0xE71A;
+constexpr wchar_t Clear = 0xE894;
+constexpr wchar_t Wifi = 0xE701;
+constexpr wchar_t MapPin = 0xE707;
+constexpr wchar_t Link = 0xE71B;
+constexpr wchar_t Ethernet = 0xE839;
+constexpr wchar_t List = 0xE71D;
+constexpr wchar_t Speed = 0xEC4A;
+constexpr wchar_t Chart = 0xE9D2;
+constexpr wchar_t Diagnostic = 0xE9D9;
+constexpr wchar_t Console = 0xE756; // command prompt
 } // namespace Glyph

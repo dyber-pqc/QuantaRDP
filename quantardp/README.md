@@ -122,15 +122,19 @@ Keep these limits in mind:
 
 ## Network tools
 
-You can open the network tools in three ways:
+You can open the network tools in four ways:
 
-- **Network tools** in the home window, or **Check PQC support** on a PC's card menu.
+- The **Network tools** page in the home window's navigation, or **Check PQC support** on a PC's card
+  menu (which runs the check on that page).
 - **Network Tools...** on the Advanced tab of the connection window.
 - The *QuantaRDP Network Tools* Start Menu shortcut.
 - `QuantaRDP.exe /tools [host]` from a command line.
 
-They run in their own window, so they stay open while a session is connected. You can copy the output
-or save it as a text report for a support ticket.
+The last three open the same page in a window of its own, which stays open while a session is
+connected. You can copy the output or save it as a text report for a support ticket.
+
+While a session connects, the launcher shows a *Connecting to* window with the current step and the
+key exchange negotiated (post-quantum or classical); **Cancel** stops the connection attempt.
 
 | Tool | PowerShell / CLI equivalent | What it shows |
 |---|---|---|

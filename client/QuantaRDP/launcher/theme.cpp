@@ -348,3 +348,78 @@ COLORREF Blend(COLORREF a, COLORREF b, int amount)
 	auto mix = [amount](int x, int y) { return (BYTE)((x * (255 - amount) + y * amount) / 255); };
 	return RGB(mix(GetRValue(a), GetRValue(b)), mix(GetGValue(a), GetGValue(b)), mix(GetBValue(a), GetBValue(b)));
 }
+
+void DrawFluentButton(HDC dc, const RECT& rc, const std::wstring& text, wchar_t glyph, bool accent, bool hot,
+                      bool down, bool enabled, HFONT font, HFONT iconFont, UINT dpi)
+{
+	const Palette& p = g_pal;
+	const int r = Scale(4, dpi);
+	COLORREF fg = p.text;
+	if (!enabled)
+	{
+		FillRoundStroke(dc, rc, r, accent ? p.subtle : p.control, p.border);
+		fg = p.text3;
+	}
+	else if (accent)
+	{
+		COLORREF fill = hot ? p.accentHover : p.accent;
+		if (down)
+			fill = Blend(fill, p.window, 40);
+		FillRound(dc, rc, r, fill);
+		fg = p.accentText;
+	}
+	else
+		FillRoundStroke(dc, rc, r, down ? p.subtle : hot ? p.controlHover : p.control, p.border);
+
+	const SIZE ts = text.empty() ? SIZE{} : TextSize(dc, font, text);
+	const int gs = Scale(16, dpi);
+	const int gw = glyph ? gs + (text.empty() ? 0 : Scale(8, dpi)) : 0;
+	int x = (rc.left + rc.right - (ts.cx + gw)) / 2;
+	if (glyph)
+	{
+		const wchar_t g[2] = { glyph, 0 };
+		RECT gr = { x, rc.top, x + gs, rc.bottom };
+		Text(dc, iconFont, fg, gr, g, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+		x += gw;
+	}
+	if (!text.empty())
+	{
+		RECT tr = { x, rc.top, rc.right, rc.bottom };
+		Text(dc, font, fg, tr, text, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+	}
+}
+
+void DrawIndeterminateBar(HDC dc, const RECT& track, double phase, COLORREF trackColor, COLORREF accent)
+{
+	const int w = track.right - track.left;
+	const int hgt = track.bottom - track.top;
+	if (w <= 0 || hgt <= 0)
+		return;
+	FillRound(dc, track, hgt / 2, trackColor);
+	// The segment is 40% of the track and travels from fully left of it to fully right of it,
+	// easing in and out like the Fluent ProgressBar.
+	const double t = phase - (double)(long long)phase;
+	const double eased = t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
+	const int seg = std::max(hgt * 2, w * 2 / 5);
+	const int x = track.left - seg + (int)((w + seg) * eased);
+	RECT s = { std::max<LONG>(track.left, x), track.top, std::min<LONG>(track.right, x + seg), track.bottom };
+	if (s.right - s.left > 1)
+		FillRound(dc, s, hgt / 2, accent);
+}
+
+HFONT MakeMonoFont(int pt, UINT dpi)
+{
+	static const bool cascadia = FontInstalled(L"Cascadia Mono");
+	LOGFONTW lf{};
+	lf.lfCharSet = DEFAULT_CHARSET;
+	lf.lfQuality = CLEARTYPE_QUALITY;
+	lf.lfPitchAndFamily = FIXED_PITCH | FF_MODERN;
+	lf.lfHeight = -MulDiv(pt, (int)dpi, 72);
+	wcscpy_s(lf.lfFaceName, cascadia ? L"Cascadia Mono" : L"Consolas");
+	return CreateFontIndirectW(&lf);
+}
+
+COLORREF LayerColor()
+{
+	return g_pal.dark ? RGB(0x27, 0x27, 0x27) : RGB(0xF9, 0xF9, 0xF9);
+}

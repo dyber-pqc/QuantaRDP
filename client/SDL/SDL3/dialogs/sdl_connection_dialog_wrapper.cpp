@@ -46,6 +46,12 @@ void SdlConnectionDialogWrapper::create(rdpContext* context)
 	 * it), which unwinds the main thread while it holds _mux. The messages go to the log. */
 	WINPR_UNUSED(enabled);
 #else
+#if defined(QUANTARDP_NATIVE_DIALOGS)
+	// The QuantaRDP launcher shows its own "Connecting to" window (it follows the session log)
+	// and explains failures itself, so the SDL-drawn dialog is not needed; messages go to the log.
+	if (SDL_getenv("QUANTARDP_LAUNCHER"))
+		return;
+#endif
 	if (!enabled)
 		_connection_dialog = std::make_unique<SDLConnectionDialog>(context);
 #endif

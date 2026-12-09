@@ -82,6 +82,10 @@ set(SRCS
     launcher/wincert.cpp
     launcher/toolswnd.cpp
     launcher/toolswnd.hpp
+    launcher/toolspage.cpp
+    launcher/toolspage.hpp
+    launcher/connectwnd.cpp
+    launcher/connectwnd.hpp
     launcher/theme.cpp
     launcher/theme.hpp
     launcher/session.cpp
