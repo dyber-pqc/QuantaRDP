@@ -536,9 +536,13 @@ AadAuthHelper* aad_auth_helper_start(rdpClientContext* context)
 		if (rc < 0)
 			goto cleanup;
 
-		created =
-		    CreateProcessA(nullptr, cmdline, nullptr, nullptr, TRUE, EXTENDED_STARTUPINFO_PRESENT,
-		                   nullptr, nullptr, (LPSTARTUPINFOA)&siStartInfoEx, &procInfo);
+		/* the helper is a console program: started from a client without a console of its own
+		 * (a GUI client), Windows would open a new, empty console window for it */
+		DWORD flags = EXTENDED_STARTUPINFO_PRESENT;
+		if (!GetConsoleWindow())
+			flags |= CREATE_NO_WINDOW;
+		created = CreateProcessA(nullptr, cmdline, nullptr, nullptr, TRUE, flags, nullptr, nullptr,
+		                         (LPSTARTUPINFOA)&siStartInfoEx, &procInfo);
 	}
 
 	if (!created)

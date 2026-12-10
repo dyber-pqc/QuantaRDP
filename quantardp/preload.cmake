@@ -35,6 +35,10 @@ set(WITH_CLIENT_SDL3 ON CACHE BOOL "dyber")
 set(WITH_SDL_IMAGE_DIALOGS ON CACHE BOOL "dyber")
 set(SDL_USE_COMPILED_RESOURCES ON CACHE BOOL "dyber")
 set(WITH_SDL_LINK_SHARED OFF CACHE BOOL "dyber")
+# The session client is started by the launcher, not from a console: build it as a Windows GUI
+# program. As a console program Windows gave it a console window at every start, which a
+# default terminal such as Windows Terminal left open as an empty window. Logs go to a file.
+set(WITH_WIN_CONSOLE OFF CACHE BOOL "dyber" FORCE)
 set(WITH_SERVER OFF CACHE BOOL "dyber")
 set(WITH_SHADOW OFF CACHE BOOL "dyber")
 set(WITH_PROXY OFF CACHE BOOL "dyber")
