@@ -26,7 +26,7 @@ A few upstream files carry small, guarded changes:
 | `libfreerdp/crypto/tls.c` | Logs the negotiated TLS protocol, cipher and key-exchange group, and passes them to the connection bar (`QUANTARDP_TLS_GROUP`) |
 | `libfreerdp/core/nego.c` | A server that refuses Microsoft Entra ID sign-in (RDSAAD) falls back to NLA/TLS, instead of following the failure code down to legacy RDP security |
 | `client/common/cmdline.c` | Accepts `/sec:aad:on` (upstream matched only a bare `aad`) |
-| `client/common/webview-aad-helper/CMakeLists.txt` | On Windows the Entra ID sign-in helper installs next to the client, where the client looks for it. The `webview` dependency is pinned to a commit instead of a branch |
+| `client/common/webview-aad-helper/CMakeLists.txt` | On Windows the Entra ID sign-in helper installs next to the client, where the client looks for it. The `webview` dependency is pinned to a commit instead of a branch, and a patch step (`webview-strip-debug-print.cmake`) removes a leftover debug print that wrote " foobar" whenever the sign-in window opened |
 | `client/common/webview-aad-helper/main.cpp` | On Windows the sign-in window also checks the address when a navigation starts. WebView2 reports a blank address when the redirect to `ms-appx-web://` finishes, so the sign-in never completed |
 | `client/common/aad_helper.c` | The sign-in window is titled with the product name ("Sign in to the remote computer - QuantaRDP") instead of "FreeRDP WebView - AAD access token" |
 | `client/SDL/SDL3/sdl_freerdp.cpp` | Applies `/quantardp-setenv:NAME=VALUE` arguments first, because an elevated ("Run as administrator") session does not inherit the launcher's environment |

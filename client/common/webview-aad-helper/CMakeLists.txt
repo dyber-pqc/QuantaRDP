@@ -46,6 +46,7 @@ set(WEBVIEW_BUILD_EXAMPLES OFF CACHE INTERNAL "fetchcontent default")
 FetchContent_Declare(
   webview GIT_REPOSITORY https://github.com/akallabeth/webview
   GIT_TAG 2a0a1303c5e8c9c5b73fa9e461739042ebdabe6f # navigation-listener
+  PATCH_COMMAND ${CMAKE_COMMAND} -P "${CMAKE_CURRENT_SOURCE_DIR}/webview-strip-debug-print.cmake"
   SYSTEM
 )
 FetchContent_MakeAvailable(webview)
