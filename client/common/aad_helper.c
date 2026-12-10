@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
+#include <ctype.h>
 
 #include <winpr/assert.h>
 #include <winpr/file.h>
@@ -475,8 +476,32 @@ AadAuthHelper* aad_auth_helper_start(rdpClientContext* context)
 	 * reads it through this still-live block, an earlier version of this function that closed
 	 * `handles`' scope before calling CreateProcessA() (relying only on
 	 * `attrList`/`siStartInfoEx` still being valid) tripped exactly that. */
-	HANDLE handles[5] = { siStartInfoEx.StartupInfo.hStdOutput, siStartInfoEx.StartupInfo.hStdInput,
-		                  siStartInfoEx.StartupInfo.hStdError, hCmdInRead, hCmdOutWrite };
+	HANDLE handles[5] = { hCmdInRead, hCmdOutWrite };
+	size_t handleCount = 2;
+	{
+		/* the handle list may only hold valid, inheritable handles, each once: a GUI client (no
+		 * console) has no standard handles at all, and CreateProcess then fails with
+		 * ERROR_INVALID_PARAMETER. Hand on only the standard handles that can be inherited. */
+		HANDLE* std[] = { &siStartInfoEx.StartupInfo.hStdInput,
+			              &siStartInfoEx.StartupInfo.hStdOutput,
+			              &siStartInfoEx.StartupInfo.hStdError };
+		for (size_t x = 0; x < ARRAYSIZE(std); x++)
+		{
+			HANDLE h = *std[x];
+			DWORD info = 0;
+			if (!h || (h == INVALID_HANDLE_VALUE) || !GetHandleInformation(h, &info) ||
+			    !(info & HANDLE_FLAG_INHERIT))
+			{
+				*std[x] = nullptr;
+				continue;
+			}
+			BOOL listed = FALSE;
+			for (size_t y = 0; y < handleCount; y++)
+				listed |= (handles[y] == h);
+			if (!listed)
+				handles[handleCount++] = h;
+		}
+	}
 	{
 		SIZE_T size = 0;
 
@@ -494,7 +519,8 @@ AadAuthHelper* aad_auth_helper_start(rdpClientContext* context)
 		}
 
 		if (!UpdateProcThreadAttribute(attrList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
-		                               (PVOID)handles, sizeof(handles), nullptr, nullptr))
+		                               (PVOID)handles, handleCount * sizeof(HANDLE), nullptr,
+		                               nullptr))
 		{
 			WLog_ERR(TAG, "aad-auth-helper: UpdateProcThreadAttribute failed");
 			goto cleanup;
@@ -516,7 +542,8 @@ AadAuthHelper* aad_auth_helper_start(rdpClientContext* context)
 	}
 
 	if (!created)
-		WLog_ERR(TAG, "aad-auth-helper: failed to spawn '%s'", helper->exe);
+		WLog_ERR(TAG, "aad-auth-helper: failed to spawn '%s' (error %" PRIu32 ")", helper->exe,
+		         GetLastError());
 
 cleanup:
 	free(cmdline);
@@ -989,6 +1016,20 @@ static char** aad_auth_helper_binary_dirs(size_t* count)
 		return nullptr;
 	{
 		char* libexec = GetCombinedPath(FREERDP_INSTALL_PREFIX, FREERDP_LIBEXEC_PATH);
+#ifdef _WIN32
+		/* a relocatable Windows build has a relative install prefix ("."): that would resolve
+		 * against the current directory, so helpers there would be found (and run) instead of the
+		 * ones next to this binary, which are added below */
+		const BOOL absolute =
+		    libexec && ((isalpha((unsigned char)libexec[0]) && (libexec[1] == ':') &&
+		                 ((libexec[2] == '\\') || (libexec[2] == '/'))) ||
+		                ((libexec[0] == '\\') && (libexec[1] == '\\')));
+		if (!absolute)
+		{
+			free(libexec);
+			libexec = nullptr;
+		}
+#endif
 		if (libexec)
 			dirs[(*count)++] = libexec;
 	}

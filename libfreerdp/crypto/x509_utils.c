@@ -1287,6 +1287,17 @@ BOOL x509_utils_verify(X509* xcert, STACK_OF(X509) * chain, const char* certific
 	if (X509_STORE_set_default_paths(cert_ctx) != 1)
 		goto end;
 
+#if defined(_WIN32) && !defined(LIBRESSL_VERSION_NUMBER) && (OPENSSL_VERSION_NUMBER >= 0x30200000L)
+	/* OpenSSL's default CA location does not exist on Windows: trust what Windows trusts (its
+	 * root certificate store), so public certificates such as the Microsoft sign-in servers' verify
+	 * instead of falling back to the unknown/changed certificate prompt */
+	if (X509_STORE_load_store(cert_ctx, "org.openssl.winstore:") != 1)
+	{
+		WLog_DBG(TAG, "Could not load the Windows root certificate store");
+		ERR_clear_error();
+	}
+#endif
+
 	X509_LOOKUP* lookup = X509_STORE_add_lookup(cert_ctx, X509_LOOKUP_hash_dir());
 
 	if (lookup == nullptr)

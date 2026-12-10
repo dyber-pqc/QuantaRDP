@@ -86,6 +86,11 @@ namespace
 			PendingResult pending;
 			{
 				std::lock_guard<std::mutex> lock(stateMtx);
+				if (closed)
+				{
+					error = "user_cancelled";
+					return false;
+				}
 				if (current)
 				{
 					error = "navigate_already_in_progress";
@@ -146,8 +151,9 @@ namespace
 			 * outcome - hide it now rather than leaving it sitting on screen until the next
 			 * navigate() (if any) reuses and re-shows it. webview has no portable hide(), so on
 			 * platforms without a native-handle-based fallback below, blanking the content is the
-			 * best available approximation. */
-			w.dispatch(
+			 * best available approximation. Not once the user closed the window: it is gone. */
+			if (!isClosed())
+				w.dispatch(
 			    [this]()
 			    {
 #if defined(__linux__)
@@ -188,8 +194,26 @@ namespace
 			{
 				std::lock_guard<std::mutex> lock(stateMtx);
 				finishCurrentLocked(false, "", "shutting_down");
+				/* run() already returned when the user closed the window */
+				if (closed)
+					return;
 			}
 			w.dispatch([this]() { w.terminate(); });
+		}
+
+		/** run() returned: the user closed the window, or quit() ended the event loop. Answers a
+		 *  pending navigate() as cancelled, and keeps later calls away from the destroyed window. */
+		void windowClosed()
+		{
+			std::lock_guard<std::mutex> lock(stateMtx);
+			closed = true;
+			finishCurrentLocked(false, "", "user_cancelled");
+		}
+
+		bool isClosed()
+		{
+			std::lock_guard<std::mutex> lock(stateMtx);
+			return closed;
 		}
 
 	  private:
@@ -242,6 +266,7 @@ namespace
 		webview::webview w;
 		std::mutex stateMtx;
 		PendingResult* current = nullptr;
+		bool closed = false;
 		RedirectWatcher watcher{ std::string() };
 	};
 
@@ -487,6 +512,7 @@ int main(int argc, char* argv[])
 	std::thread reader(readerLoop, std::ref(session));
 
 	session.run();
+	session.windowClosed();
 	reader.join();
 
 	(void)CloseHandle(g_cmdIn);
